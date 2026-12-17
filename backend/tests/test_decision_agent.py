@@ -217,6 +217,8 @@ def world(monkeypatch: pytest.MonkeyPatch) -> World:
             "nearby_infrastructure": w.assets,
             "nearby_important_places": w.places,
             "omitted_relationships": 0,
+            "location_available": True,
+            "search": {"asset_radius_m": 200, "place_radius_m": 500},
         },
     )
     monkeypatch.setattr(urban_state, "records_for", lambda *a, **k: list(w.dependents))

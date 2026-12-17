@@ -15,6 +15,11 @@ administrator attention (stored, audited, notified); administrators acknowledge 
 incident's priority can be explained (factors, rules, data issues, optional AI explanation of
 that evidence) and overridden by an administrator with a mandatory reason; every change is kept
 in its priority history.
+
+Cross-department impacts: which of the four departments an incident may concern, with
+VERIFIED_DEPENDENCY (declared, evidenced, real assets), SPATIAL_PROXIMITY (location only, never
+a connection), POSSIBLE_IMPACT and UNKNOWN findings and their evidence. Stored and read back
+within the caller's visibility. Information only: nothing is executed.
 """
 
 import uuid
@@ -32,6 +37,7 @@ from app.intelligence import (
     decision_agent,
     escalation,
     escalation_rules,
+    impact_coordination,
     prioritisation,
     priority_rules,
 )
@@ -44,7 +50,14 @@ from app.models import (
     PriorityOverride,
     PriorityRun,
 )
-from app.models.enums import EscalationLevel, EscalationStatus, IncidentLifecycle, PriorityLevel
+from app.models.enums import (
+    DepartmentCode,
+    EscalationLevel,
+    EscalationStatus,
+    ImpactFindingClass,
+    IncidentLifecycle,
+    PriorityLevel,
+)
 from app.schemas.common import ErrorResponse
 from app.schemas.decision_agent import DecisionHistory, DecisionResponse, DecisionSummary
 from app.schemas.escalation import (
@@ -59,6 +72,11 @@ from app.schemas.escalation import (
     PriorityOverrideClearRequest,
     PriorityOverrideOut,
     PriorityOverrideRequest,
+)
+from app.schemas.impact_coordination import (
+    CoordinationList,
+    CoordinationOut,
+    CoordinationSummaryOut,
 )
 from app.schemas.multi_incident import MultiIncidentList
 from app.schemas.prioritisation import (
@@ -626,3 +644,117 @@ def priority_history(
         overrides=[override_response(o) for o in found.overrides],
         escalations=[escalation_response(e, user) for e in found.escalations],
     )
+
+
+# ------------------------------------------------------------ cross-department impacts
+
+FindingClassFilter = Annotated[
+    ImpactFindingClass | None, Query(description="Only findings of this class")
+]
+FindingDepartmentFilter = Annotated[
+    DepartmentCode | None, Query(description="Only findings that concern this department")
+]
+
+
+def coordination_list(rows: list[Any], total: int, *, limit: int, offset: int) -> CoordinationList:
+    return CoordinationList(
+        items=[
+            CoordinationSummaryOut.model_validate(impact_coordination.summary(row)) for row in rows
+        ],
+        total=total,
+        limit=limit,
+        offset=offset,
+    )
+
+
+@router.post(
+    "/incidents/{incident_id}/cross-department-impacts",
+    status_code=status.HTTP_201_CREATED,
+    summary="Run the central agent's cross-department impact analysis of an incident",
+    description="Searches the infrastructure near the incident and inside its drawn area "
+    "(PostGIS), critical facilities nearby, declared dependencies (dependency graph, chains) "
+    "and cross-department rules. Every finding is VERIFIED_DEPENDENCY, SPATIAL_PROXIMITY, "
+    "POSSIBLE_IMPACT or UNKNOWN, with its evidence and data basis (REAL or SIMULATED); each of "
+    "the four departments gets a relevance. Proximity is never treated as a connection. "
+    "Stored as a new history entry. Nothing is executed.",
+)
+def coordinate_departments(
+    incident_id: uuid.UUID,
+    user: Reviewer,
+    session: DbSession,
+    deps: Dependencies,
+    agent: Agent,
+) -> CoordinationOut:
+    row = agent.coordinate_departments(session, user, incident_id, dependencies=deps)
+    return impact_coordination.response(row)
+
+
+@router.get(
+    "/incidents/{incident_id}/cross-department-impacts",
+    summary="The latest cross-department impact analysis of an incident",
+)
+def latest_coordination(
+    incident_id: uuid.UUID,
+    user: Reviewer,
+    session: DbSession,
+    finding_class: FindingClassFilter = None,
+    department: FindingDepartmentFilter = None,
+) -> CoordinationOut:
+    row = impact_coordination.latest(session, user, incident_id)
+    return impact_coordination.response(row, finding_class=finding_class, department=department)
+
+
+@router.get(
+    "/incidents/{incident_id}/cross-department-impacts/history",
+    summary="Cross-department impact analyses of an incident, newest first",
+)
+def coordination_history(
+    incident_id: uuid.UUID,
+    user: Reviewer,
+    session: DbSession,
+    limit: Limit = 20,
+    offset: Offset = 0,
+) -> CoordinationList:
+    rows, total = impact_coordination.history(
+        session, user, incident_id, limit=limit, offset=offset
+    )
+    return coordination_list(rows, total, limit=limit, offset=offset)
+
+
+@router.get(
+    "/cross-department-impacts",
+    summary="Stored cross-department impact analyses, newest first",
+    description="Within the caller's visibility. `department`: only analyses where it is the "
+    "primary department or potentially relevant. `latest_only`: the newest analysis of each "
+    "incident.",
+)
+def coordinations(
+    user: Reviewer,
+    session: DbSession,
+    department: Annotated[
+        DepartmentCode | None,
+        Query(description="Primary or potentially relevant department"),
+    ] = None,
+    latest_only: bool = True,
+    limit: Limit = 20,
+    offset: Offset = 0,
+) -> CoordinationList:
+    rows, total = impact_coordination.listing(
+        session, user, department=department, latest_only=latest_only, limit=limit, offset=offset
+    )
+    return coordination_list(rows, total, limit=limit, offset=offset)
+
+
+@router.get(
+    "/cross-department-impacts/{coordination_id}",
+    summary="One stored cross-department impact analysis with its findings and evidence",
+)
+def get_coordination(
+    coordination_id: uuid.UUID,
+    user: Reviewer,
+    session: DbSession,
+    finding_class: FindingClassFilter = None,
+    department: FindingDepartmentFilter = None,
+) -> CoordinationOut:
+    row = impact_coordination.get(session, user, coordination_id)
+    return impact_coordination.response(row, finding_class=finding_class, department=department)

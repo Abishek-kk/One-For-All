@@ -34,4 +34,7 @@ pythonpath = ["."]
 addopts = "-ra"
 markers = [
     "integration: needs a running PostgreSQL + PostGIS server (skipped when unreachable)",
+    "real_data: uses real OpenStreetMap records shipped in data/osm (public map data, not verified by any department)",
+    "simulated_data: uses the SIMULATED sample assets and dependencies shipped in data/simulated and data/dependencies (synthetic, not real infrastructure)",
+    "fixture_data: uses hand-written test records (e.g. an official register entry or a CONFIRMED dependency) that exist only in the test",
 ]

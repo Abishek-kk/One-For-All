@@ -23,6 +23,7 @@ from app.models.enums import (
     ImpactStatus,
     RiskLevel,
 )
+from app.schemas.impact_coordination import DecisionCoordinationOut
 
 # Who an action is addressed to: one of the four departments, or the central administrator
 # (escalation, classification, cross-department conflicts, public facilities).
@@ -233,6 +234,12 @@ class DecisionResult(BaseModel):
     human_review_reasons: list[str]
     execution_status: Literal["NOT_EXECUTED"] = "NOT_EXECUTED"
     ai_explanation: AIExplanation
+    cross_department: DecisionCoordinationOut | None = Field(
+        default=None,
+        description="Incident decisions: the stored cross-department impact analysis the "
+        "decision cites (verified dependencies, unknowns, departments). None for planned work "
+        "and for decisions made before it existed.",
+    )
     result_sources: dict[str, list[str]]
     sources_used: dict[str, Any]
     generated_at: datetime

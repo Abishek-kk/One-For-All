@@ -8,6 +8,7 @@ from app.models.audit import AuditLog
 from app.models.department import Department
 from app.models.escalation import EscalationEvent, PriorityChange, PriorityOverride
 from app.models.evidence import Evidence
+from app.models.impact_coordination import ImpactCoordination, ImpactFinding
 from app.models.incident import Incident
 from app.models.incident_analysis import IncidentAnalysis
 from app.models.notification import Notification
@@ -27,6 +28,8 @@ __all__ = [
     "Department",
     "EscalationEvent",
     "Evidence",
+    "ImpactCoordination",
+    "ImpactFinding",
     "Incident",
     "IncidentAnalysis",
     "IncidentPriority",

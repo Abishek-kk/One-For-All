@@ -268,6 +268,32 @@ class PriorityChangeType(StrEnum):
     OVERRIDE_CLEARED = "OVERRIDE_CLEARED"
 
 
+class ImpactFindingClass(StrEnum):
+    """What a cross-department impact finding rests on (app.intelligence.cross_department).
+    Only VERIFIED_DEPENDENCY says two assets are connected."""
+
+    # A declared dependency with an evidence reference, between real (not simulated) assets.
+    VERIFIED_DEPENDENCY = "VERIFIED_DEPENDENCY"
+    # Measured by PostGIS: near the incident or inside its drawn area. Not a connection.
+    SPATIAL_PROXIMITY = "SPATIAL_PROXIMITY"
+    # A consequence for a department that the evidence makes possible; never a fact.
+    POSSIBLE_IMPACT = "POSSIBLE_IMPACT"
+    # Something that could not be determined, or data that is missing or not accessible.
+    UNKNOWN = "UNKNOWN"
+
+
+class ImpactUnknownReason(StrEnum):
+    """Why an UNKNOWN impact finding could not be determined."""
+
+    NO_LOCATION = "NO_LOCATION"
+    CONDITION_NOT_REPORTED = "CONDITION_NOT_REPORTED"
+    DEPENDENCY_NOT_VERIFIED = "DEPENDENCY_NOT_VERIFIED"
+    SIMULATED_DEPENDENCY = "SIMULATED_DEPENDENCY"
+    NO_DEPENDENCY_DATA = "NO_DEPENDENCY_DATA"
+    RELATIONSHIP_NOT_VISIBLE = "RELATIONSHIP_NOT_VISIBLE"
+    NO_MAPPED_DATA = "NO_MAPPED_DATA"
+
+
 class IncidentSituation(StrEnum):
     """The reporter's view of how the incident is developing (mobile app incident form)."""
 

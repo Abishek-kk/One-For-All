@@ -28,6 +28,14 @@ replace the incident intelligence of Phases 09-10; it builds on it:
                     escalation) -> optional Gemini explanation of that evidence (it cannot
                     change the priority or an escalation)
 
+    cross-department impacts -> the same first-order search (PostGIS) and cascade (declared
+                    dependency chains, rules) -> findings classed VERIFIED_DEPENDENCY /
+                    SPATIAL_PROXIMITY / POSSIBLE_IMPACT / UNKNOWN and the relevance of each of
+                    the four departments (cross_department) -> stored ImpactCoordination with
+                    its findings and evidence. Run on request, and as part of every incident
+                    decision, which carries its summary. Proximity never counts as a
+                    connection; no AI is involved.
+
 The agent recommends; it never executes anything. Every decision starts PENDING review and is
 marked execution_status NOT_EXECUTED. Gemini only interprets report text (existing step) and
 explains the finished decision; it cannot add actions, impacts or facts.
@@ -58,7 +66,13 @@ from app.core.security import (
 from app.gis import queries
 from app.gis.dependencies import Dependency
 from app.gis.queries import asset_visibility
-from app.intelligence import decision_explainer, decision_rules, prioritisation, service
+from app.intelligence import (
+    decision_explainer,
+    decision_rules,
+    impact_coordination,
+    prioritisation,
+    service,
+)
 from app.intelligence.decision_explainer import DecisionExplainer
 from app.intelligence.gemini import IncidentInterpreter
 from app.intelligence.priority_rules import PriorityConfig
@@ -67,6 +81,7 @@ from app.models import (
     AuditLog,
     Department,
     EscalationEvent,
+    ImpactCoordination,
     Incident,
     InfrastructureAsset,
     PlannedWork,
@@ -113,6 +128,7 @@ DETERMINISTIC_FIELDS = [
     "confidence_level",
     "missing_information items with source RULE",
     "human_review_reasons",
+    "cross_department (from the stored cross-department impact analysis)",
 ]
 AI_FIELDS = [
     "ai_explanation",
@@ -144,6 +160,10 @@ class UrbanATCDecisionAgent:
         self.radius_m = radius_m
         self.place_radius_m = place_radius_m
         self.activity_horizon = activity_horizon
+
+    @property
+    def signature(self) -> dict[str, str]:
+        return {"name": self.NAME, "version": self.VERSION}
 
     @property
     def identity(self) -> dict[str, str]:
@@ -178,6 +198,20 @@ class UrbanATCDecisionAgent:
         )
         analysis = analysis_row.analysis_result
         now = datetime.now(UTC)
+        coverage = dataset_coverage(session, user)
+        # Cross-department impacts (verified dependencies vs proximity), stored with the
+        # decision that cites them.
+        coordination = impact_coordination.coordinate(
+            session,
+            user,
+            incident_id,
+            dependencies=dependencies,
+            coverage=coverage,
+            radius_m=self.radius_m,
+            place_radius_m=self.place_radius_m,
+            agent=self.signature,
+            now=now,
+        )
         _, geometry = dependency_graph.load_center(session, user, incident_id)
         activities = nearby_activities(
             session,
@@ -192,12 +226,13 @@ class UrbanATCDecisionAgent:
             decision_rules.IncidentContext(
                 analysis=analysis,
                 activities=activities,
-                coverage=dataset_coverage(session, user),
+                coverage=coverage,
                 access_limited=user.scope is not AccessScope.CITY,
             )
         )
         ai_result = analysis["ai_interpretation"].get("result") or {}
         content["incident_understanding"]["ai_detected_problem"] = ai_result.get("detected_problem")
+        content["cross_department"] = impact_coordination.decision_block(coordination)
         return self._store(
             session,
             user,
@@ -209,6 +244,7 @@ class UrbanATCDecisionAgent:
             sources={
                 "incident_analysis_id": str(analysis_row.id),
                 "incident_analysis_ai_status": analysis["ai_interpretation"]["status"],
+                "impact_coordination_id": str(coordination.id),
                 "cascade_rules_evaluated": analysis["sources_used"]["rules_evaluated"],
                 "dependency_config_entries": len(dependencies),
                 "asset_radius_m": self.radius_m,
@@ -216,6 +252,32 @@ class UrbanATCDecisionAgent:
                 "activity_window": [now.isoformat(), (now + self.activity_horizon).isoformat()],
             },
         )
+
+    def coordinate_departments(
+        self,
+        session: Session,
+        user: AuthenticatedUser,
+        incident_id: uuid.UUID,
+        *,
+        dependencies: Sequence[Dependency],
+        now: datetime | None = None,
+    ) -> ImpactCoordination:
+        """Cross-department impact analysis of an incident (SUBMISSION_REVIEW): which of the
+        four departments it may concern, separating verified dependencies from proximity,
+        possible impacts and unknowns, each with its evidence. Stored; nothing is executed."""
+        row = impact_coordination.coordinate(
+            session,
+            user,
+            incident_id,
+            dependencies=dependencies,
+            coverage=dataset_coverage(session, user),
+            radius_m=self.radius_m,
+            place_radius_m=self.place_radius_m,
+            agent=self.signature,
+            now=now,
+        )
+        session.commit()
+        return row
 
     # --------------------------------------------------------------------- planned work
 
@@ -395,7 +457,7 @@ class UrbanATCDecisionAgent:
             **content,
             "decision_id": decision_id,
             "decision_type": decision_type,
-            "agent": {"name": self.NAME, "version": self.VERSION},
+            "agent": self.signature,
             "incident_id": subject_id if incident else None,
             "planned_work_id": None if incident else subject_id,
             "source_analysis_id": analysis_id,

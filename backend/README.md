@@ -1329,6 +1329,70 @@ and their reasons are always shown. Migration 0010 adds the three tables, the
 `EMERGENCY_ESCALATION` notification type and `incident_priorities.effective_level` /
 `ai_explanation`.
 
+## Cross-department impact coordination
+
+The central agent (`UrbanATCDecisionAgent.coordinate_departments`) works out which of the four
+departments (Water Management, Roads & Traffic, Electricity, Waste Management) an incident may
+concern, and on what evidence. No separate agent is involved, and nothing is executed.
+
+It reuses three existing pieces:
+- the first-order search: PostGIS assets near the incident or inside its drawn area, and
+  hospitals, schools, colleges, public facilities and parks within 500 m;
+- the dependency graph, with declared dependency chains up to 2 steps;
+- the cascade's cross-department rules.
+
+Each finding is in exactly one class:
+
+| Class | Meaning |
+| --- | --- |
+| `VERIFIED_DEPENDENCY` | A declared dependency with an evidence reference, between real assets. The only class with `connection_established: true`. |
+| `SPATIAL_PROXIMITY` | Measured near the incident, or inside its drawn area. Location only: assets are never treated as connected to the incident or to each other because they are close. |
+| `POSSIBLE_IMPACT` | A declared dependent of a nearby asset, or a rule whose condition the report mentions. `support_level` is `SUPPORTED` only on real data and a verified dependency chain; otherwise it is `UNVERIFIED`. |
+| `UNKNOWN` | Could not be determined. `unknown_reason` is one of the values below. |
+
+The `unknown_reason` values:
+- `NO_LOCATION`
+- `CONDITION_NOT_REPORTED`
+- `DEPENDENCY_NOT_VERIFIED` (declared without evidence)
+- `SIMULATED_DEPENDENCY`
+- `NO_DEPENDENCY_DATA` (nearby assets with no declared dependency)
+- `RELATIONSHIP_NOT_VISIBLE` (outside your access)
+- `NO_MAPPED_DATA`
+
+Every finding also carries:
+- its evidence: GIS measurement, dependency configuration entry, rule, report text, data
+  reliability, dataset coverage or access;
+- the findings it rests on;
+- its data basis: `REAL`, `SIMULATED`, `MIXED` or `NONE`;
+- a verification action.
+
+Each department gets a relevance: `PRIMARY`, `POTENTIALLY_AFFECTED`, `LINKED_BY_DEPENDENCY`
+(its asset supplies a possibly affected one), `NEARBY_ONLY`, `UNDETERMINED` or `NOT_INDICATED`.
+
+Results are stored in `impact_coordinations`, with one `impact_findings` row per finding and its
+evidence, and audited as `CROSS_DEPARTMENT_IMPACTS_ANALYSED`. The database refuses:
+- a `VERIFIED_DEPENDENCY` that is not CONFIRMED between real assets;
+- a connection claimed by any other class;
+- a `SUPPORTED` impact resting on simulated data.
+
+Every incident decision (`POST .../incidents/{id}/decide`) also runs the analysis. It cites the
+result in `cross_department` and `sources_used.impact_coordination_id`. The decision's Gemini
+explanation sees only that summary and is told that nearby assets are not connected.
+
+| Endpoint (`SUBMISSION_REVIEW`, within scope) | Purpose |
+| --- | --- |
+| `POST /api/v1/decision-agent/incidents/{id}/cross-department-impacts` | Run and store the analysis (201) |
+| `GET /api/v1/decision-agent/incidents/{id}/cross-department-impacts?finding_class=&department=` | The latest analysis visible to you, findings optionally filtered |
+| `GET /api/v1/decision-agent/incidents/{id}/cross-department-impacts/history` | All analyses of the incident, newest first |
+| `GET /api/v1/decision-agent/cross-department-impacts?department=&latest_only=` | Stored analyses where the department is primary or potentially relevant |
+| `GET /api/v1/decision-agent/cross-department-impacts/{id}?finding_class=&department=` | One stored analysis with its findings and evidence |
+
+Visibility follows the incident analyses. A department administrator's analysis uses only their
+department's records, and they cannot read one built from city-wide data (404). Migration 0011
+adds the two tables. The tests label their data with pytest markers: `real_data` for
+OpenStreetMap, `simulated_data` for the shipped sample, and `fixture_data` for records written
+in the test. For example, `pytest -m real_data`.
+
 ## Run the server
 
 ```bash

@@ -380,6 +380,9 @@ def analyse(data: CascadeInput) -> dict[str, Any]:
         "impacts": impacts,
         "affected_departments": _departments(impacts, primary),
         "omitted_relationships": omitted + data.first_order.get("omitted_relationships", 0),
+        # Declared dependents of first-order assets, step by step (cross-department
+        # coordination reads them; the analysis stores the impacts above).
+        "dependency_chains": chains,
         "max_depth": data.max_depth,
         "rules_evaluated": [rule.rule_id for rule in RULES if primary in rule.source_departments],
     }
@@ -397,7 +400,7 @@ def _dependency_chains(
     for dependency in dependencies:
         by_supplier.setdefault(dependency.depends_on, []).append(dependency)
     known = {item["reference"]: item for item in first_order}
-    frontier = [(item, [item], RelationshipBasis.CONFIRMED, []) for item in first_order]
+    frontier = [(item, [item], RelationshipBasis.CONFIRMED, [], []) for item in first_order]
     seen = set(known)
     chains, omitted = [], 0
     for depth in range(1, max_depth + 1):
@@ -408,7 +411,7 @@ def _dependency_chains(
         if wanted:
             known.update({r["reference"]: r for r in lookup(wanted)})
         next_frontier, queued = [], set()
-        for supplier, records, basis, evidence in frontier:
+        for supplier, records, basis, evidence, steps in frontier:
             for dependency in by_supplier.get(supplier["reference"], []):
                 if dependency.dependent in seen and dependency.dependent not in wanted:
                     continue
@@ -428,6 +431,20 @@ def _dependency_chains(
                     + ").",
                 ]
                 chain = [*records, dependent]
+                path_steps = [
+                    *steps,
+                    {
+                        "dependent": dependent,
+                        "depends_on": supplier,
+                        "dependency_type": dependency.dependency_type,
+                        "declared_basis": dependency.basis,
+                        "basis": step,
+                        "evidence": dependency.evidence
+                        if step is RelationshipBasis.CONFIRMED
+                        else None,
+                        "note": dependency.note,
+                    },
+                ]
                 chains.append(
                     {
                         "entity": dependent,
@@ -435,11 +452,12 @@ def _dependency_chains(
                         "basis": path_basis,
                         "depth": depth,
                         "evidence": path_evidence,
+                        "steps": path_steps,
                     }
                 )
                 if dependent["reference"] not in queued:
                     queued.add(dependent["reference"])
-                    next_frontier.append((dependent, chain, path_basis, path_evidence))
+                    next_frontier.append((dependent, chain, path_basis, path_evidence, path_steps))
         seen.update(wanted)
         frontier = next_frontier
         if not frontier:
