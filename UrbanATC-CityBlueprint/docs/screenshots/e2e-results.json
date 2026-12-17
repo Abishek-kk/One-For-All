@@ -1,0 +1,85 @@
+[
+  {
+    "step": "map loads with layers drawn",
+    "ok": true,
+    "detail": "1078 SVG paths"
+  },
+  {
+    "step": "dataset validates in the browser",
+    "ok": true
+  },
+  {
+    "step": "layer view 02-roads-and-traffic",
+    "ok": true,
+    "detail": "993 paths"
+  },
+  {
+    "step": "layer view 03-water-infrastructure",
+    "ok": true,
+    "detail": "1628 paths"
+  },
+  {
+    "step": "layer view 04-electricity-infrastructure",
+    "ok": true,
+    "detail": "1950 paths"
+  },
+  {
+    "step": "layer view 05-waste-management",
+    "ok": true,
+    "detail": "847 paths"
+  },
+  {
+    "step": "layer view 06-important-places",
+    "ok": true,
+    "detail": "1141 paths"
+  },
+  {
+    "step": "layer view 07-districts",
+    "ok": true,
+    "detail": "280 paths"
+  },
+  {
+    "step": "search selects a feature",
+    "ok": true
+  },
+  {
+    "step": "clicking a feature on the map shows its details",
+    "ok": true,
+    "detail": "Navapura General Hospital"
+  },
+  {
+    "step": "pipeline details show connected pipelines",
+    "ok": true
+  },
+  {
+    "step": "transformer details show connected line",
+    "ok": true
+  },
+  {
+    "step": "road search groups segments of a road",
+    "ok": true,
+    "detail": "Harbour Road Road · 16 segments"
+  },
+  {
+    "step": "validation report shows",
+    "ok": true
+  },
+  {
+    "step": "invalid import is refused",
+    "ok": true
+  },
+  {
+    "step": "valid import is added",
+    "ok": true
+  },
+  {
+    "step": "complete dataset exports as ZIP",
+    "ok": true,
+    "detail": "urbanatc-city-blueprint-1.0.0.zip"
+  },
+  {
+    "step": "no browser errors",
+    "ok": true,
+    "detail": ""
+  }
+]

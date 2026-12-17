@@ -12,7 +12,10 @@
     "generate": "tsx scripts/generate/index.ts",
     "validate": "tsx scripts/validate.ts",
     "data": "npm run generate && npm run validate",
-    "test": "vitest run"
+    "test": "vitest run",
+    "export": "tsx scripts/export.ts",
+    "docs": "tsx scripts/docs.ts",
+    "screenshots": "tsx scripts/screenshots.ts"
   },
   "dependencies": {
     "@turf/boolean-valid": "^7.5.1",

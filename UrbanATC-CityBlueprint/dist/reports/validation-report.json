@@ -1,7 +1,7 @@
 {
   "datasetId": "urbanatc-city-blueprint",
   "datasetVersion": "1.0.0",
-  "validatedAt": "2026-12-17T22:11:54.097Z",
+  "validatedAt": "2026-12-17T23:22:21.106Z",
   "crs": "EPSG:4326",
   "passed": true,
   "totals": {

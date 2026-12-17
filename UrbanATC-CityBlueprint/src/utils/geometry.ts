@@ -27,7 +27,7 @@ export function summarizeGeometry(feature: Feature<Geometry>): GeometrySummary {
       return { type: g.type, vertices: g.coordinates.flat().length, lengthM: length(feature as Feature<never>, { units: 'meters' }), centre: c };
     case 'Polygon':
     case 'MultiPolygon':
-      return { type: g.type, vertices: g.coordinates.flat(2).length / (g.type === 'Polygon' ? 1 : 1), areaM2: area(feature), centre: c };
+      return { type: g.type, vertices: g.type === 'Polygon' ? g.coordinates.flat().length : g.coordinates.flat(2).length, areaM2: area(feature), centre: c };
     default:
       return { type: g.type, vertices: 0, centre: c };
   }

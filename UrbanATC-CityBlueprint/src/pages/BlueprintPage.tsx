@@ -1,46 +1,177 @@
-import { useEffect, useMemo, useState } from 'react';
-import { CircleMarker, GeoJSON, MapContainer, ScaleControl, TileLayer, useMap } from 'react-leaflet';
-import L from 'leaflet';
-import type { Feature } from 'geojson';
-import JSZip from 'jszip';
+/** The application: top navigation, layer panel, map, legend and details panel. */
+import { useCallback, useMemo, useState } from 'react';
+import { CityMap } from '../components/map/CityMap';
+import { ExportMenu } from '../components/controls/ExportMenu';
+import { SearchBox } from '../components/controls/SearchBox';
+import { TopNav } from '../components/layout/TopNav';
+import { DetailsPanel } from '../components/panels/DetailsPanel';
+import { ImportDialog } from '../components/panels/ImportDialog';
+import { LayerPanel } from '../components/panels/LayerPanel';
+import { LegendPanel } from '../components/panels/LegendPanel';
+import { ValidationPanel } from '../components/panels/ValidationPanel';
+import { useCityData, type CityData } from '../hooks/useCityData';
+import { useImportedLayers } from '../hooks/useImportedLayers';
+import { useLayerVisibility } from '../hooks/useLayerVisibility';
 import { dataSource } from '../services/dataSource';
-import type { CityMetadata, LayerMetadata, LayerMetadataFile } from '../core/types';
-import type { CityFeatureCollection } from '../types';
-import { downloadBlob, downloadText } from '../utils/download';
-
-type LayerData = { meta: LayerMetadata; data: CityFeatureCollection };
-const colors: Record<string,string> = { master:'#8aa48d', districts:'#64748b', roads:'#475569', traffic:'#ef4444', water:'#1686c2', electricity:'#e5a61b', waste:'#2b9b69', educational:'#805ad5', healthcare:'#e65178', commercial:'#1d4ed8', public:'#0f766e', transport:'#a16207' };
-const groups = [
-  ['master','Master City Map'],['districts','Districts'],['roads','Roads'],['water','Water Infrastructure'],['electricity','Electricity Infrastructure'],['waste','Waste Management'],['traffic','Traffic Infrastructure'],['educational','Educational Facilities'],['healthcare','Healthcare Facilities'],['commercial','Commercial Facilities'],['public','Public Facilities'],['transport','Transport Facilities'],
-] as const;
-
-function MapActions({ bbox, selected, onCoordinate }: { bbox?: [number,number,number,number]; selected?: Feature; onCoordinate: (s:string)=>void }) {
-  const map = useMap();
-  useEffect(() => { if (bbox) map.fitBounds([[bbox[1],bbox[0]],[bbox[3],bbox[2]]], { padding:[24,24] }); }, [bbox,map]);
-  useEffect(() => { if (!selected) return; const g=selected.geometry; if(g.type==='Point') map.flyTo([g.coordinates[1],g.coordinates[0]],16); }, [selected,map]);
-  useEffect(() => { const fit=()=>{if(bbox)map.fitBounds([[bbox[1],bbox[0]],[bbox[3],bbox[2]]],{padding:[24,24]})};window.addEventListener('fit-city',fit);return()=>window.removeEventListener('fit-city',fit)},[bbox,map]);
-  useEffect(() => { const update=()=>{const c=map.getCenter(); onCoordinate(`${c.lat.toFixed(5)}, ${c.lng.toFixed(5)}`)}; map.on('moveend',update); update(); return ()=>{map.off('moveend',update)}; },[map,onCoordinate]);
-  return null;
-}
+import { downloadCompleteDataset, downloadLayer, downloadMetadataFile } from '../services/exportService';
+import { checkImport, type ImportCheck } from '../services/importService';
+import { buildFeatureIndex, SearchIndex, type SearchResult } from '../services/searchIndex';
+import type { ValidationReport } from '../core/validation';
+import type { LoadedLayer, Selection } from '../types';
+import { downloadText } from '../utils/download';
+import { leafletBounds } from '../utils/geometry';
 
 export function BlueprintPage() {
-  const [metadata,setMetadata]=useState<CityMetadata>(); const [layerMeta,setLayerMeta]=useState<LayerMetadataFile>();
-  const [data,setData]=useState<Record<string,LayerData>>({}); const [visible,setVisible]=useState<Record<string,boolean>>({master:true,districts:true,roads:true,water:false,electricity:false,waste:false,traffic:false,educational:false,healthcare:false,commercial:false,public:false,transport:false});
-  const [selected,setSelected]=useState<Feature>(); const [query,setQuery]=useState(''); const [filter,setFilter]=useState('all'); const [coordinate,setCoordinate]=useState(''); const [busy,setBusy]=useState(true); const [error,setError]=useState(''); const [validation,setValidation]=useState<any>(); const [activeTab,setActiveTab]=useState<'layers'|'validation'>('layers');
-  useEffect(()=>{(async()=>{try{const [city,lm]=await Promise.all([dataSource.loadCityMetadata(),dataSource.loadLayerMetadata()]);setMetadata(city);setLayerMeta(lm);const loaded=await Promise.all(lm.layers.map(async meta=>({meta,data:await dataSource.loadLayer(meta)})));setData(Object.fromEntries(loaded.map(x=>[x.meta.id,x])));const report=await fetch(`${import.meta.env.BASE_URL}reports/validation-report.json`);if(report.ok)setValidation(await report.json());}catch(e){setError((e as Error).message)}finally{setBusy(false)}})()},[]);
-  const features=useMemo(()=>Object.values(data).flatMap(l=>l.data.features.map(feature=>({feature,layer:l.meta}))),[data]);
-  const hits=useMemo(()=>features.filter(x=>{const p=x.feature.properties;const type=String(p?.feature_type??'').toLowerCase();const category=filter==='all'||(filter==='roads'&&x.layer.group==='roads')||(filter==='districts'&&x.layer.id==='districts')||(filter==='schools'&&['school','college','university'].includes(type))||(filter==='hospitals'&&['hospital','clinic','primary_health_centre'].includes(type))||(filter==='hotels'&&type==='hotel')||(filter==='water'&&x.layer.group==='water')||(filter==='electricity'&&x.layer.group==='electricity')||(filter==='waste'&&x.layer.group==='waste');return category&&(!query.trim()||JSON.stringify(p).toLowerCase().includes(query.toLowerCase()))}).slice(0,12),[features,query,filter]);
-  const bbox=metadata?.bbox;
-  const toggle=(id:string)=>setVisible(v=>({...v,[id]:!v[id]}));
-  const exportAll=async()=>{const zip=new JSZip();for(const l of Object.values(data))zip.file(l.meta.file,JSON.stringify(l.data,null,2));zip.file('metadata/city-metadata.json',JSON.stringify(metadata,null,2));zip.file('metadata/layer-metadata.json',JSON.stringify(layerMeta,null,2));const blob=await zip.generateAsync({type:'blob'});downloadBlob(blob,'navapura-city-blueprint.zip')};
-  const importGeoJSON=async(file?:File)=>{if(!file)return;try{const fc=JSON.parse(await file.text());if(fc.type!=='FeatureCollection'||!Array.isArray(fc.features))throw new Error('Expected a GeoJSON FeatureCollection');if(fc.features.length===0)throw new Error('FeatureCollection is empty');const [{default:booleanValid},{default:booleanWithin}]=await Promise.all([import('@turf/boolean-valid'),import('@turf/boolean-within')]);const boundary=data['city-boundary']?.data.features[0] as Feature|undefined;const ids=new Set<string>();for(const f of fc.features){if(!f.geometry||!f.properties||typeof f.properties!=='object')throw new Error('Every feature needs geometry and properties');if(!f.properties.id)throw new Error('Every feature needs a stable properties.id');if(ids.has(String(f.properties.id)))throw new Error(`Duplicate feature id: ${f.properties.id}`);ids.add(String(f.properties.id));if(!booleanValid(f))throw new Error(`Invalid geometry in ${f.properties.id}`);const positions=(g:any):number[][]=>g.type==='GeometryCollection'?g.geometries.flatMap(positions):g.type==='Point'?[g.coordinates]:g.type==='MultiPoint'||g.type==='LineString'?[...g.coordinates]:g.type==='MultiLineString'||g.type==='Polygon'?g.coordinates.flat():g.type==='MultiPolygon'?g.coordinates.flat(2):[];for(const [lon,lat] of positions(f.geometry)){if(!Number.isFinite(lon)||!Number.isFinite(lat)||lon < -180||lon > 180||lat < -90||lat > 90)throw new Error(`Invalid WGS84 coordinate in ${f.properties.id}`);if(bbox&&(lon<bbox[0]||lon>bbox[2]||lat<bbox[1]||lat>bbox[3]))throw new Error(`Feature ${f.properties.id} is outside Navapura's extent`);}if(boundary&&!booleanWithin(f,boundary))throw new Error(`Feature ${f.properties.id} lies outside the city boundary`);}const meta:LayerMetadata={id:`import-${Date.now()}`,title:file.name,group:'public',department:'facilities',file:file.name,description:'User imported GeoJSON',geometryTypes:['Point','LineString','MultiLineString','Polygon','MultiPolygon'],featureTypes:['imported_feature'],crs:'EPSG:4326',data_source:'imported',feature_count:fc.features.length,feature_type_counts:{},bbox:bbox??[0,0,0,0]};setData(d=>({...d,[meta.id]:{meta,data:fc}}));setVisible(v=>({...v,public:true}));}catch(e){alert(`Import rejected: ${(e as Error).message}`)}};
-  if(busy)return <div className="loading">Preparing Navapura city blueprint…</div>;
-  if(error)return <div className="loading">Could not load city data: {error}</div>;
-  return <main className="app-shell">
-    <header className="topbar"><div className="brand-mark">U</div><div className="brand"><strong>Urban ATC</strong><span>City Blueprint</span></div><div className="city-title"><b>{metadata?.city_name ?? 'Navapura'}</b><span>SIMULATED CITY · EPSG:4326</span></div><div className="searchbox"><span>⌕</span><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search roads, places, assets…" /><select aria-label="Search category" value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">All categories</option><option value="roads">Roads</option><option value="districts">Districts</option><option value="schools">Schools / colleges</option><option value="hospitals">Hospitals / clinics</option><option value="hotels">Hotels</option><option value="water">Water assets</option><option value="electricity">Electricity assets</option><option value="waste">Waste assets</option></select>{query&&<button onClick={()=>setQuery('')}>×</button>}{(query||filter!=='all')&&hits.length>0&&<div className="search-results">{hits.map(({feature,layer})=><button key={String(feature.properties?.id)} onClick={()=>{setSelected(feature);setQuery(String(feature.properties?.name??feature.properties?.id));}}><i style={{background:colors[layer.group]}}/><span>{String(feature.properties?.name??feature.properties?.feature_type)}</span><small>{layer.title}</small></button>)}</div>}</div><button className="export-btn" onClick={exportAll}>⇩ <span>Export dataset</span></button></header>
-    <section className="workspace"><aside className="sidebar"><div className="sidebar-tabs"><button className={activeTab==='layers'?'active':''} onClick={()=>setActiveTab('layers')}>Layers</button><button className={activeTab==='validation'?'active':''} onClick={()=>setActiveTab('validation')}>Data quality</button></div>{activeTab==='layers'?<><div className="side-heading"><div><small>MAP CONTENTS</small><h2>Infrastructure</h2></div><button title="Show all layers" onClick={()=>setVisible(Object.fromEntries(groups.map(([id])=>[id,true])))}>All on</button></div><div className="layer-list">{groups.map(([id,title])=>{const layers=Object.values(data).filter(x=>x.meta.group===id);const count=layers.reduce((n,x)=>n+x.data.features.length,0);return <div className="layer-row" key={id}><span className="layer-icon" style={{'--layer-color':colors[id]} as React.CSSProperties}>{id==='roads'?'━':id==='water'?'≈':id==='electricity'?'ϟ':id==='waste'?'♻':'●'}</span><button className="layer-name" onClick={()=>toggle(id)}>{title}<small>{count.toLocaleString()} features · download</small></button><button className="layer-download" title={`Download ${title} GeoJSON`} onClick={()=>{if(layers.length===1)downloadText(JSON.stringify(layers[0].data,null,2),layers[0].meta.file.split('/').at(-1)!);else{const zip=new JSZip();layers.forEach(l=>zip.file(l.meta.file,JSON.stringify(l.data,null,2)));void zip.generateAsync({type:'blob'}).then(blob=>downloadBlob(blob,`${id}-layers.zip`))}}}>⇩</button><input aria-label={`Toggle ${title}`} type="checkbox" checked={!!visible[id]} onChange={()=>toggle(id)} /></div>})}</div><div className="side-bottom"><label className="import-btn">＋ Import GeoJSON<input type="file" accept=".json,.geojson,application/geo+json,application/json" onChange={e=>void importGeoJSON(e.target.files?.[0])}/></label><p>All generated infrastructure is simulated and is not a representation of verified real-world assets.</p></div></>:<div className="validation-panel"><div className={`validation-status ${validation?.passed?'pass':'fail'}`}>{validation?.passed?'✓ Dataset validated':'! Validation report unavailable'}</div><p>{validation?.totals?.features?.toLocaleString() ?? '—'} features across {validation?.totals?.layers ?? '—'} layers</p>{validation?.checks?.map((c:any)=><div className="check-row" key={c.title}><span className={c.passed?'check-ok':'check-bad'}>{c.passed?'✓':'!'}</span>{c.title}</div>)}<button className="report-download" onClick={()=>validation&&downloadText(JSON.stringify(validation,null,2),'validation-report.json')}>Download validation report</button></div>}</aside>
-    <div className="map-wrap"><div className="map-caption"><span className="live-dot"/> LIVE GIS VIEW <b>·</b> {metadata?.extent_m.area_km2} km²</div><MapContainer center={metadata?.center ? [metadata.center[1],metadata.center[0]]:[13.4434,81.2554]} zoom={12} minZoom={10} maxZoom={19} zoomControl={false} className="city-map"><TileLayer attribution='&copy; OpenStreetMap contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"/><ScaleControl position="bottomleft"/><MapActions bbox={bbox} selected={selected} onCoordinate={setCoordinate}/>{Object.values(data).map(({meta, data:fc})=>visible[meta.group]&&<GeoJSON key={meta.id} data={fc as any} style={(f:any)=>{const p=f?.properties??{};return {color:colors[meta.group]??'#2563eb',weight:meta.group==='roads'?Math.max(1,Number(p.width_m??2)/5):meta.group==='master'?1.5:meta.group==='districts'?2:meta.group==='water'||meta.group==='electricity'?2.5:1.4,opacity:meta.group==='master'?.18:.84,fillColor:colors[meta.group]??'#2563eb',fillOpacity:meta.group==='districts'?.035:meta.group==='master'?.055:.22,dashArray:meta.group==='electricity'?'6 5':undefined}}} pointToLayer={(_,latlng)=>L.circleMarker(latlng,{radius:meta.group==='roads'?3:5,color:colors[meta.group]??'#2563eb',fillColor:colors[meta.group]??'#2563eb',fillOpacity:.9,weight:1})} onEachFeature={(feature,layer)=>{layer.on('click',()=>setSelected(feature));layer.bindTooltip(String(feature.properties?.name??feature.properties?.feature_type??meta.title),{className:'feature-tooltip'});}}/>)}{selected?.geometry.type==='Point'&&<CircleMarker center={[selected.geometry.coordinates[1],selected.geometry.coordinates[0]]} radius={12} pathOptions={{color:'#fff',weight:3,fillColor:'#111827',fillOpacity:.8}}/>}</MapContainer><div className="map-footer"><span>◉ {coordinate||'—'}</span><span>{features.length.toLocaleString()} features loaded</span><button onClick={()=>bbox&&window.dispatchEvent(new Event('fit-city'))}>⌖ Fit city</button></div><div className="legend-card"><b>MAP LEGEND</b>{[['roads','Roads'],['water','Water'],['electricity','Electricity'],['waste','Waste'],['traffic','Traffic'],['educational','Education'],['healthcare','Healthcare']].map(([id,name])=><span key={id}><i style={{background:colors[id]}}/>{name}</span>)}</div></div>
-    <aside className={`details ${selected?'open':''}`}><div className="details-head"><div><small>FEATURE INSPECTOR</small><h2>{selected?String(selected.properties?.name??selected.properties?.feature_type??'Selected feature'):'Select a feature'}</h2></div>{selected&&<button onClick={()=>setSelected(undefined)}>×</button>}</div>{selected?<><div className="feature-badge">{String(selected.properties?.feature_type??'Feature').replaceAll('_',' ')}</div><div className="properties">{Object.entries(selected.properties??{}).map(([key,val])=><div key={key}><span>{key.replaceAll('_',' ')}</span><b>{Array.isArray(val)?val.join(', '):typeof val==='object'?JSON.stringify(val):String(val??'—')}</b></div>)}<div><span>Coordinates</span><b>{selected.geometry.type==='Point'?`${selected.geometry.coordinates[1].toFixed(6)}, ${selected.geometry.coordinates[0].toFixed(6)}`:'Geometry coordinates available in exported GeoJSON'}</b></div></div><button className="clear-selection" onClick={()=>setSelected(undefined)}>Clear selection</button></>:<div className="empty-state"><span>⌖</span><p>Click any road, pipeline, facility or point on the map to inspect its attributes and network references.</p><small>All map features are simulated.</small></div>}<div className="disclaimer"><b>SIMULATION DATA</b><p>Navapura is fictional. Infrastructure is generated for demonstration and is not verified real world data.</p></div></aside></section>
-  </main>;
+  const { state, report } = useCityData();
+  if (state.status === 'loading') {
+    return (
+      <div className="flex h-full items-center justify-center text-slate-600">
+        Loading city layers… {state.total ? `${state.progress} / ${state.total}` : ''}
+      </div>
+    );
+  }
+  if (state.status === 'error') {
+    return (
+      <div className="flex h-full items-center justify-center p-8">
+        <div className="max-w-lg rounded bg-red-50 p-4 text-red-900">
+          <strong>The city dataset could not be loaded.</strong>
+          <p className="mt-2 text-sm">{state.error}</p>
+          <p className="mt-2 text-sm">Generate it with <code>npm run generate</code>, then reload.</p>
+        </div>
+      </div>
+    );
+  }
+  return <Blueprint data={state.data} report={report} />;
 }
 
+function Blueprint({ data, report }: { data: CityData; report: ValidationReport | null }) {
+  const vis = useLayerVisibility();
+  const imports = useImportedLayers();
+  const [selection, setSelection] = useState<Selection | null>(null);
+  const [view, setView] = useState<{ bounds: [[number, number], [number, number]] | null; request: number }>({ bounds: null, request: 0 });
+  const [showValidation, setShowValidation] = useState(false);
+  const [importCheck, setImportCheck] = useState<ImportCheck | null>(null);
+  const [storeError, setStoreError] = useState<string | null>(null);
+
+  const allLayers: LoadedLayer[] = useMemo(() => [...data.layers, ...imports.layers], [data.layers, imports.layers]);
+  const index = useMemo(() => buildFeatureIndex(allLayers), [allLayers]);
+  const districts = useMemo(() => data.layers.find((l) => l.meta.id === 'districts')?.data.features ?? [], [data.layers]);
+  const districtNames = useMemo(() => new Map(districts.map((d) => [d.properties.id, String(d.properties.name)])), [districts]);
+  const search = useMemo(() => new SearchIndex(allLayers, districtNames), [allLayers, districtNames]);
+  const visibleLayers = allLayers.filter((l) => vis.isLayerVisible(l.meta.id, l.meta.group));
+
+  const zoomTo = useCallback((ids: string[]) => {
+    const feats = ids.map((id) => index.get(id)?.feature).filter((f) => !!f);
+    if (feats.length) setView((v) => ({ bounds: leafletBounds(feats), request: v.request + 1 }));
+  }, [index]);
+
+  const ensureVisible = useCallback((featureId: string) => {
+    const hit = index.get(featureId);
+    if (!hit) return;
+    const layer = allLayers.find((l) => l.meta.id === hit.layerId);
+    if (!layer) return;
+    vis.setGroup(layer.meta.group, true);
+    if (vis.hiddenLayers.has(layer.meta.id)) vis.toggleLayer(layer.meta.id);
+    if (vis.hiddenTypes.has(hit.feature.properties.feature_type)) vis.toggleType(hit.feature.properties.feature_type);
+  }, [index, allLayers, vis]);
+
+  const select = useCallback((featureId: string, opts: { zoom?: boolean; members?: string[] } = {}) => {
+    if (!index.has(featureId)) return;
+    setSelection({ featureId, highlightIds: opts.members });
+    if (opts.zoom) {
+      ensureVisible(featureId);
+      zoomTo(opts.members ?? [featureId]);
+    }
+  }, [index, ensureVisible, zoomTo]);
+
+  const onPick = (r: SearchResult) => select(r.id, { zoom: true, members: r.memberIds });
+  const selected = selection ? index.get(selection.featureId) ?? null : null;
+  const highlighted = (selection?.highlightIds ?? (selection ? [selection.featureId] : []))
+    .map((id) => index.get(id)?.feature)
+    .filter((f) => !!f);
+
+  const fitCity = () => {
+    const [w, s, e, n] = data.city.bbox;
+    setView((v) => ({ bounds: [[s, w], [n, e]], request: v.request + 1 }));
+  };
+
+  const onImportFile = async (file: File) => {
+    setStoreError(null);
+    setImportCheck(checkImport(file.name, await file.text(), allLayers, data.dictionary));
+  };
+
+  const layerTitle = (id: string) => allLayers.find((l) => l.meta.id === id)?.meta.title ?? id;
+  const version = data.city.dataset_version;
+
+  return (
+    <div className="flex h-full flex-col">
+      <TopNav
+        cityName={`${data.city.city_name} (${data.city.extent_m.area_km2} km²)`}
+        search={<SearchBox index={search} onPick={onPick} />}
+        exportMenu={
+          <ExportMenu
+            actions={[
+              { label: 'Complete city dataset (.zip)', run: () => downloadCompleteDataset(dataSource, data.layerFile.layers, report, version) },
+              { label: 'City metadata (city-metadata.json)', run: () => downloadMetadataFile(dataSource, 'metadata/city-metadata.json') },
+              { label: 'Layer metadata (layer-metadata.json)', run: () => downloadMetadataFile(dataSource, 'metadata/layer-metadata.json') },
+              { label: 'Data dictionary (data-dictionary.json)', run: () => downloadMetadataFile(dataSource, 'metadata/data-dictionary.json') },
+              { label: 'Validation report (.json)', run: () => {
+                if (report) downloadText(JSON.stringify(report, null, 2), 'validation-report.json');
+              } },
+            ]}
+          />
+        }
+        report={report}
+        onFitCity={fitCity}
+        onOpenValidation={() => setShowValidation(true)}
+        onImportFile={onImportFile}
+      />
+      <div className="flex min-h-0 flex-1">
+        <LayerPanel
+          layers={data.layers}
+          imported={imports.layers}
+          vis={vis}
+          onDownload={(l) => (l.imported ? downloadText(JSON.stringify(l.data), l.meta.file) : downloadLayer(dataSource, l.meta))}
+          onRemoveImport={imports.remove}
+        />
+        <main className="relative min-w-0 flex-1">
+          <CityMap
+            city={data.city}
+            layers={allLayers}
+            isVisible={(l) => vis.isLayerVisible(l.meta.id, l.meta.group)}
+            hiddenTypes={vis.hiddenTypes}
+            districts={districts}
+            showDistrictLabels={vis.groups.has('districts')}
+            highlighted={highlighted}
+            onSelect={(id) => select(id)}
+            onClearSelection={() => setSelection(null)}
+            view={view}
+          />
+          <LegendPanel layers={visibleLayers} />
+        </main>
+        <DetailsPanel
+          selected={selected}
+          index={index}
+          dictionary={data.dictionary}
+          layerTitle={layerTitle}
+          onSelect={(id) => select(id, { zoom: true })}
+          onZoom={() => selection && zoomTo(selection.highlightIds ?? [selection.featureId])}
+          onClose={() => setSelection(null)}
+        />
+      </div>
+      {showValidation && <ValidationPanel report={report} onClose={() => setShowValidation(false)} onSelect={(id) => { setShowValidation(false); select(id, { zoom: true }); }} />}
+      {importCheck && (
+        <ImportDialog
+          check={importCheck}
+          storeError={storeError}
+          onClose={() => setImportCheck(null)}
+          onAdd={() => {
+            const err = imports.add(importCheck.layerId, importCheck.fileName, importCheck.data!);
+            if (err) setStoreError(err);
+            else setImportCheck(null);
+          }}
+        />
+      )}
+    </div>
+  );
+}

@@ -5,3 +5,8 @@
 @media(max-width:1050px){.workspace{grid-template-columns:225px minmax(300px,1fr)}.details{position:absolute;right:0;top:68px;bottom:0;width:290px;transform:translateX(100%);transition:transform .2s;box-shadow:none}.details.open{transform:translateX(0);box-shadow:-8px 0 24px #10211b20}.city-title{min-width:130px}.brand{min-width:95px}}
 .layer-download{border:0;background:transparent;color:#78918a;cursor:pointer;font-size:15px;padding:3px}.layer-name{border:0;background:none;text-align:left;padding:0;cursor:pointer}
 .searchbox select{max-width:145px;border:0;border-left:1px solid #e0e5e3;background:transparent;padding:0 5px;color:#687570;font-size:10px;outline:0}
+
+/* Map canvas, district labels and tooltips used by the layer components */
+.leaflet-container.leaflet-container{background:#cfe3f1}
+.district-label span{display:inline-block;transform:translate(-50%,-50%);white-space:nowrap;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#334155;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 6px #fff;pointer-events:none}
+.leaflet-tooltip.feature-tooltip{padding:2px 6px;font-size:12px;border-radius:4px}

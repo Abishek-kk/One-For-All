@@ -229,8 +229,9 @@ export function featureStyle(featureType: string, props: Record<string, unknown>
     return { ...rule.style, weight: w };
   }
   if (rule.geometry === 'point') {
-    const k = zoom >= 17 ? 1.5 : zoom >= 15 ? 1.2 : 1;
-    return { ...rule.style, radius: (rule.style.radius ?? 4) * k };
+    const r = rule.style.radius ?? 4;
+    const k = zoom >= 17 ? 1.5 : zoom >= 15 ? 1.2 : zoom >= 14 ? 1 : r <= 3 ? 0.6 : 0.85;
+    return { ...rule.style, radius: r * k };
   }
   return rule.style;
 }
