@@ -62,17 +62,17 @@ export default function RootLayout() {
           headerBackButtonDisplayMode: 'minimal',
         }}
       >
-        {/* Signed out, the login screen is the only route left, so the router shows it
-            itself. A <Redirect> from index fires during the guard's own reset on sign-out
-            and is dropped, which left a blank page. */}
-        <Stack.Protected guard={!signedIn}>
+        {/* When a guard flips (sign-in or sign-out), `redirectTo` swaps the blocked screen for
+            the named route in the same render. Without it, the router falls back to the anchor
+            (index), whose <Redirect> is dropped during the guard's reset: a blank page. */}
+        <Stack.Protected guard={!signedIn} redirectTo={{ name: '(tabs)' }}>
           <Stack.Screen name="(auth)/login" />
         </Stack.Protected>
 
-        <Stack.Protected guard={signedIn}>
-          {/* Redirects a signed-in session to /home. */}
-          <Stack.Screen name="index" />
+        <Stack.Protected guard={signedIn} redirectTo={{ name: '(auth)/login' }}>
           <Stack.Screen name="(tabs)" options={{ gestureEnabled: false }} />
+          {/* "/" on a cold start: redirects a signed-in session to /home. */}
+          <Stack.Screen name="index" />
           <Stack.Screen
             name="planned-work/new"
             options={{ ...detailHeader, title: 'Planned Work' }}

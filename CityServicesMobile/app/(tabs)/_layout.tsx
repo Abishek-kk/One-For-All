@@ -27,6 +27,7 @@ const isTabName = (name: string): name is TabName => tabConfig.some((tab) => tab
 
 /** Authenticated area: every screen in this group shares the bottom navigation. */
 export default function TabsLayout() {
+  console.log('[diag] tabs render'); // TEMP DIAG
   const { t } = useTranslation();
   const unread = useUnreadNotificationCount();
   const tabs: BottomNavigationItem<TabName>[] = tabConfig.map((tab) => ({
