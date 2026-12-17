@@ -122,7 +122,7 @@ def test_migrations_create_every_table(session: Session) -> None:
 
 
 def test_reference_data_is_seeded(session: Session) -> None:
-    departments = dict(session.execute(select(Department.code, Department.name)).tuples().all())
+    departments = dict(session.execute(select(Department.code, Department.name)).all())
     roles = set(session.scalars(select(Role.code)))
 
     assert departments == {

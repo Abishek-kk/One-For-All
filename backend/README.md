@@ -329,7 +329,7 @@ curl -i http://127.0.0.1:8000/api/v1/health/ready
 
 (`Invoke-RestMethod` treats a 503 as an error and prints the body in red; that is expected.)
 
-### Using the database in an endpoint (from Phase 03)
+### Using the database in an endpoint
 
 ```python
 from app.db import DbSession
