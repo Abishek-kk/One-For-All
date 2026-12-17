@@ -1,0 +1,42 @@
+@import 'tailwindcss';
+
+/* Urban ATC tokens, from the mobile app's palette (CityServicesMobile/constants/colors.ts). */
+@theme {
+  --font-sans: 'Inter', 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Cascadia Mono', Consolas, ui-monospace, monospace;
+
+  --color-brand-950: #0b1f37;
+  --color-brand-900: #0f2a4a;
+  --color-brand-800: #163a63;
+  --color-brand-700: #1b4b82;
+  --color-brand-600: #225a9b;
+  --color-brand-100: #e3ecf7;
+  --color-brand-50: #f1f5fb;
+
+  /* Chart series (validated categorical slots 1-3; labels and a table view carry the values). */
+  --color-series-1: #257de0;
+  --color-series-2: #f47230;
+  --color-series-3: #00b894;
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    @apply bg-slate-50 text-slate-900;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-brand-600;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
