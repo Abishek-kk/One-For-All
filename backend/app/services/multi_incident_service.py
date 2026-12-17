@@ -383,6 +383,31 @@ def _summary(session: Session, clauses: Sequence[Any]) -> dict[str, Any]:
     }
 
 
+def load_related(
+    session: Session, user: AuthenticatedUser, incident_ids: Iterable[uuid.UUID]
+) -> Related:
+    """The latest visible analysis and decision, analysis events and possible duplicates of
+    these incidents, in a fixed number of batch queries (also used by prioritisation)."""
+    ids = list(dict.fromkeys(incident_ids))
+    if not ids:
+        return Related()
+    return Related(
+        analyses=_latest(
+            session, IncidentAnalysis, ids, _visibility(user, IncidentAnalysis.visibility)
+        ),
+        any_analysis=set(
+            session.scalars(
+                select(IncidentAnalysis.incident_id)
+                .where(IncidentAnalysis.incident_id.in_(ids))
+                .distinct()
+            )
+        ),
+        events=_events(session, ids),
+        decisions=_latest(session, AgentDecision, ids, _visibility(user, AgentDecision.visibility)),
+        duplicates=_duplicates(session, user, ids),
+    )
+
+
 def incident_list(
     session: Session,
     user: AuthenticatedUser,
@@ -421,26 +446,7 @@ def incident_list(
         .all()
     )
     page = [(row[0], row[1] if distance is not None else None) for row in rows]
-    ids = list(dict.fromkeys(incident.id for incident, _ in page))
-    related = Related()
-    if ids:
-        related = Related(
-            analyses=_latest(
-                session, IncidentAnalysis, ids, _visibility(user, IncidentAnalysis.visibility)
-            ),
-            any_analysis=set(
-                session.scalars(
-                    select(IncidentAnalysis.incident_id)
-                    .where(IncidentAnalysis.incident_id.in_(ids))
-                    .distinct()
-                )
-            ),
-            events=_events(session, ids),
-            decisions=_latest(
-                session, AgentDecision, ids, _visibility(user, AgentDecision.visibility)
-            ),
-            duplicates=_duplicates(session, user, ids),
-        )
+    related = load_related(session, user, [incident.id for incident, _ in page])
     return {
         "items": assemble(page, related, now=now),
         "total": total,

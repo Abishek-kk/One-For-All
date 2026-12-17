@@ -16,6 +16,7 @@ from app.db.session import Database
 from app.intelligence.decision_agent import build_agent
 from app.intelligence.decision_explainer import build_explainer
 from app.intelligence.gemini import build_interpreter
+from app.intelligence.priority_rules import PriorityConfig
 from app.schemas.common import ErrorResponse
 
 logger = get_logger(__name__)
@@ -82,8 +83,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # The single central decision agent (UrbanATCDecisionAgent) for all four departments. Its
     # Gemini explanation step is None without GEMINI_API_KEY (decisions stay rule-based).
     app.state.decision_explainer = build_explainer(settings)
+    # Its prioritisation weights and thresholds: defaults with the PRIORITY_* overrides; an
+    # invalid configuration raises here, so the app does not start with it.
     app.state.decision_agent = build_agent(
-        app.state.incident_interpreter, app.state.decision_explainer
+        app.state.incident_interpreter,
+        app.state.decision_explainer,
+        PriorityConfig.from_overrides(settings.PRIORITY_WEIGHTS, settings.PRIORITY_THRESHOLDS),
     )
 
     if settings.CORS_ORIGINS:

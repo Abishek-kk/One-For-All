@@ -1186,6 +1186,70 @@ curl -G http://127.0.0.1:8000/api/v1/decision-agent/incidents \
 `GET /api/v1/intelligence/analyses/recent` remains the dashboard feed of recent analyses
 (analysis-centred); the decision list is incident-centred.
 
+## Multi-incident prioritisation
+
+The central agent ranks every open incident in your scope against the others
+(`UrbanATCDecisionAgent.prioritise_incidents`; rules in `app/intelligence/priority_rules.py`).
+It is not another agent and calls no AI: it reuses the stored analyses (Phases 09-10) and the
+agent's own decisions (Phase 11), through the multi-incident list above. Nothing is executed,
+and an incident's own `priority` (set by coordinators) is never changed.
+
+| Endpoint (`SUBMISSION_REVIEW`, within scope) | Purpose |
+| --- | --- |
+| `POST /api/v1/decision-agent/prioritisations` | Rank every incident matching the filters (default: unresolved) and store the run (201) |
+| `GET /api/v1/decision-agent/prioritisations/latest?level=&needs_assessment=` | The newest unfiltered run of your visibility, in rank order (404 `not_prioritised` before the first) |
+| `GET /api/v1/decision-agent/prioritisations/{run_id}` | One stored run, in rank order |
+| `GET /api/v1/decision-agent/prioritisations` | Run history, newest first |
+| `GET /api/v1/decision-agent/incidents/{id}/priority` | An incident's entry in the newest run |
+
+`POST` takes the same filters as the incident lists (department, lifecycle, severity, dates,
+location); at most 1000 incidents per run (`422 too_many_incidents`).
+
+**Score.** `score = 100 × Σ(weight × value) / Σ weights`, one value from 0 to 1 per factor. It
+is a relative ordering score from stated rules, **not a probability** and not calibrated.
+
+| Factor | Weight | Value |
+| --- | --- | --- |
+| Severity | 15 | Reported LOW 0, MEDIUM 0.33, HIGH 0.67, CRITICAL 1 |
+| Human safety | 25 | Emergency words in the report 1.0; a life-safety cross-department rule backed by real data (water near electrical equipment, digging near cables, dark signals) or a life-safety conflict in the agent's decision 0.75; a public-hazard category 0.5; none of these 0 |
+| Affected population | 10 | No population data source exists: always UNKNOWN (scale ready for one) |
+| Critical facilities | 15 | Hospital ≤ 200 m 1.0, farther 0.8; school, college, public facility ≤ 200 m 0.6, farther 0.4 |
+| Cross-department impact | 10 | Departments the agent would involve as COORDINATING (proximity alone never counts): 1 → 0.5, 2 → 0.75, 3+ → 1 |
+| Urgency | 15 | ESCALATING 1, ONGOING 0.6, CONTAINED 0.2; +0.25 unreviewed for 24 h; +0.25 planned work overlapping soon |
+| Verified dependencies | 10 | Dependency chains with CONFIRMED basis and real data: 1 → 0.5, 2 → 0.75, 3+ → 1 |
+
+**Missing information is never estimated.** Each factor is `KNOWN`, `PARTIAL` (simulated,
+assumed or unreported parts are left out) or `UNKNOWN` (no analysis, no places dataset, no
+dependency configuration, no population data), with the reason. Unknowns add nothing to
+`score` and their full weight to `score_upper`, the score if every unknown were at its maximum.
+An analysis is used only when complete and not rejected; a decision only when not older than
+the incident's last change. A malformed stored result makes that factor UNKNOWN, never an error.
+
+**Level** from the score: `CRITICAL` ≥ 60, `HIGH` ≥ 40, `MEDIUM` ≥ 20, else `LOW`. Safety rules
+can only raise it: emergency words with CRITICAL severity or ESCALATING → CRITICAL; emergency
+words, immediate review required by the analysis, or CRITICAL severity → at least HIGH; human
+safety unknown → at least MEDIUM. Each applied rule is listed with its effect.
+
+**Data reliability and freshness** add or remove no points, so poor data never pushes an
+emergency down the list. They decide which evidence counts (above) and the ranking
+`confidence` (report verified, analysis confidence and staleness, freshness of the incident,
+share of the weight known); `needs_assessment` flags entries whose rank rests on missing
+evidence.
+
+**Ranking:** level, then score, then `score_upper`, then reported earlier, then incident number.
+Each entry carries `ranking_reason` (why it is above the next and below the previous one) and
+`reasoning` (contributions, rules, unknowns, confidence, possible duplicates).
+
+**Configuration:** `PRIORITY_WEIGHTS` and `PRIORITY_THRESHOLDS` (JSON, partial overrides; see
+`.env.example`), validated at startup. Each run stores the configuration used and its
+fingerprint.
+
+**Storage** (migration 0009): `priority_runs` (who, visibility, filters, configuration, counts)
+and `incident_priorities` (rank, level, score, `score_upper`, confidence, `needs_assessment`,
+the analysis and decision used, and the full validated entry as JSONB). Runs are audited as
+`INCIDENTS_PRIORITISED`. Department admins only read runs built within their own visibility;
+"latest" ignores filtered runs.
+
 ## Run the server
 
 ```bash

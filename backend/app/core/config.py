@@ -82,6 +82,11 @@ class Settings(BaseSettings):
     GEMINI_TIMEOUT_SECONDS: float = Field(default=20.0, gt=0, le=120)
     # Analyse each submitted incident automatically, after the submission has been answered.
     AUTO_ANALYZE_INCIDENTS: bool = True
+    # Multi-incident prioritisation: partial JSON overrides of the default weights and level
+    # thresholds (app/intelligence/priority_rules.py), e.g. {"human_safety": 30}. Checked at
+    # startup; an invalid value stops the app.
+    PRIORITY_WEIGHTS: dict[str, float] = Field(default_factory=dict)
+    PRIORITY_THRESHOLDS: dict[str, float] = Field(default_factory=dict)
 
     LOG_LEVEL: LogLevel = "INFO"
 

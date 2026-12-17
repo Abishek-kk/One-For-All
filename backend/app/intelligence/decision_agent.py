@@ -16,6 +16,11 @@ replace the incident intelligence of Phases 09-10; it builds on it:
                     and incidents in its time window, coordination requirements -> the same
                     engine, explanation and storage. It never approves or rejects the work.
 
+    all open incidents -> stored analyses and decisions (reused, nothing re-run) -> transparent
+                    weighted priority score, safety rules and ranking (priority_rules)
+                    -> stored PriorityRun. Deterministic; no AI call. It never changes an
+                    incident.
+
 The agent recommends; it never executes anything. Every decision starts PENDING review and is
 marked execution_status NOT_EXECUTED. Gemini only interprets report text (existing step) and
 explains the finished decision; it cannot add actions, impacts or facts.
@@ -46,9 +51,10 @@ from app.core.security import (
 from app.gis import queries
 from app.gis.dependencies import Dependency
 from app.gis.queries import asset_visibility
-from app.intelligence import decision_explainer, decision_rules, service
+from app.intelligence import decision_explainer, decision_rules, prioritisation, service
 from app.intelligence.decision_explainer import DecisionExplainer
 from app.intelligence.gemini import IncidentInterpreter
+from app.intelligence.priority_rules import PriorityConfig
 from app.models import (
     AgentDecision,
     AuditLog,
@@ -56,6 +62,7 @@ from app.models import (
     Incident,
     InfrastructureAsset,
     PlannedWork,
+    PriorityRun,
 )
 from app.models.enums import ApprovalDecision, DecisionType, EntityType, RelationshipType
 from app.models.types import SRID
@@ -67,6 +74,7 @@ from app.services import (
     planned_work_service,
     urban_state,
 )
+from app.services.incident_service import IncidentFilters
 
 logger = get_logger(__name__)
 
@@ -114,9 +122,11 @@ class UrbanATCDecisionAgent:
         radius_m: float = 200,
         place_radius_m: float = 500,
         activity_horizon: timedelta = timedelta(days=7),
+        priority_config: PriorityConfig | None = None,
     ) -> None:
         self.interpreter = interpreter
         self.explainer = explainer
+        self.priority_config = priority_config or PriorityConfig()
         self.radius_m = radius_m
         self.place_radius_m = place_radius_m
         self.activity_horizon = activity_horizon
@@ -298,6 +308,22 @@ class UrbanATCDecisionAgent:
             },
         )
 
+    # ----------------------------------------------------------------- prioritisation
+
+    def prioritise_incidents(
+        self,
+        session: Session,
+        user: AuthenticatedUser,
+        filters: IncidentFilters,
+        *,
+        now: datetime | None = None,
+    ) -> PriorityRun:
+        """Evaluate every open incident in scope together and rank them (SUBMISSION_REVIEW).
+        Reuses the stored analyses and decisions; runs no analysis and calls no AI."""
+        return prioritisation.prioritise(
+            session, user, filters, config=self.priority_config, now=now
+        )
+
     # -------------------------------------------------------------------------- storage
 
     def _store(
@@ -374,9 +400,13 @@ class UrbanATCDecisionAgent:
 
 
 def build_agent(
-    interpreter: IncidentInterpreter | None, explainer: DecisionExplainer | None
+    interpreter: IncidentInterpreter | None,
+    explainer: DecisionExplainer | None,
+    priority_config: PriorityConfig | None = None,
 ) -> UrbanATCDecisionAgent:
-    return UrbanATCDecisionAgent(interpreter=interpreter, explainer=explainer)
+    return UrbanATCDecisionAgent(
+        interpreter=interpreter, explainer=explainer, priority_config=priority_config
+    )
 
 
 # ------------------------------------------------------------------------ data gathering

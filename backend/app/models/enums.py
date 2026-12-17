@@ -223,6 +223,17 @@ class Priority(StrEnum):
     URGENT = "URGENT"
 
 
+class PriorityLevel(StrEnum):
+    """Advisory priority of an open incident relative to the others, from the central agent's
+    prioritisation (app.intelligence.priority_rules). Separate from `Priority`, which
+    coordinators set on the incident and which prioritisation never changes."""
+
+    CRITICAL = "CRITICAL"
+    HIGH = "HIGH"
+    MEDIUM = "MEDIUM"
+    LOW = "LOW"
+
+
 class IncidentSituation(StrEnum):
     """The reporter's view of how the incident is developing (mobile app incident form)."""
 

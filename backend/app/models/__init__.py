@@ -12,6 +12,7 @@ from app.models.incident_analysis import IncidentAnalysis
 from app.models.notification import Notification
 from app.models.place import Place
 from app.models.planned_work import PlannedWork
+from app.models.prioritisation import IncidentPriority, PriorityRun
 from app.models.task import Task, TaskProgressUpdate
 from app.models.user import Role, User
 from app.models.verification import Verification
@@ -26,10 +27,12 @@ __all__ = [
     "Evidence",
     "Incident",
     "IncidentAnalysis",
+    "IncidentPriority",
     "InfrastructureAsset",
     "Notification",
     "Place",
     "PlannedWork",
+    "PriorityRun",
     "Role",
     "Task",
     "TaskProgressUpdate",
