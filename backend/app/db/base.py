@@ -1,4 +1,4 @@
-"""Declarative base for future SQLAlchemy models. No tables are defined in Phase 01."""
+"""Declarative base for all SQLAlchemy models. No business tables exist yet."""
 
 from sqlalchemy import MetaData
 from sqlalchemy.orm import DeclarativeBase

@@ -9,8 +9,9 @@ pydantic==2.14.4
 pydantic-settings==2.16.4
 python-dotenv==1.2.4
 
-# --- Database foundation (not connected in Phase 01)
+# --- Database: PostgreSQL 16 + PostGIS 3.4 (synchronous SQLAlchemy with Psycopg 3)
 SQLAlchemy==2.1.10
+psycopg[binary]==3.3.10
 alembic==1.20.1
 
 # --- Firebase foundation (not initialised in Phase 01)

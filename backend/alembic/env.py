@@ -1,8 +1,8 @@
 """Alembic migration environment.
 
 The database URL comes from the application settings (DATABASE_URL), and model metadata from
-`app.models`, so migrations always match the app's configuration. No database is connected in
-Phase 01: running a migration fails with a clear message until DATABASE_URL is set.
+`app.models`, so migrations always match the app's configuration. Running a migration fails with
+a clear message when DATABASE_URL is not set.
 """
 
 from logging.config import fileConfig
@@ -20,6 +20,13 @@ if config.config_file_name is not None:
 
 target_metadata = Base.metadata
 
+# Tables owned by PostGIS itself. Autogenerate must never try to drop or alter them.
+POSTGIS_TABLES = frozenset({"spatial_ref_sys"})
+
+
+def include_name(name: str | None, type_: str, parent_names: object) -> bool:
+    return not (type_ == "table" and name in POSTGIS_TABLES)
+
 
 def _database_url() -> str:
     url = get_settings().DATABASE_URL
@@ -36,6 +43,7 @@ def run_migrations_offline() -> None:
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
         compare_type=True,
+        include_name=include_name,
     )
     with context.begin_transaction():
         context.run_migrations()
@@ -48,7 +56,12 @@ def run_migrations_online() -> None:
     connectable = engine_from_config(section, prefix="sqlalchemy.", poolclass=pool.NullPool)
 
     with connectable.connect() as connection:
-        context.configure(connection=connection, target_metadata=target_metadata, compare_type=True)
+        context.configure(
+            connection=connection,
+            target_metadata=target_metadata,
+            compare_type=True,
+            include_name=include_name,
+        )
         with context.begin_transaction():
             context.run_migrations()
 

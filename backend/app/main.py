@@ -11,6 +11,7 @@ from app.api.v1.router import api_router
 from app.core.config import Settings, get_settings
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import configure_logging, get_logger
+from app.db.session import Database
 from app.schemas.common import ErrorResponse
 
 logger = get_logger(__name__)
@@ -23,9 +24,19 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         "Application starting",
         extra={"environment": settings.ENVIRONMENT, "version": settings.APP_VERSION},
     )
-    # Future phases open shared resources (database engine, Firebase app) here.
+    database: Database | None = app.state.database
+    if database is None:
+        logger.warning("DATABASE_URL is not set; database features are unavailable")
+    else:
+        url = settings.database_url_parts
+        # Host and database name only, never the credentials.
+        logger.info(
+            "Database configured",
+            extra={"db_host": url.host if url else None, "db_name": url.database if url else None},
+        )
     yield
-    # ...and release them here.
+    if database is not None:
+        database.dispose()
     logger.info("Application stopped")
 
 
@@ -48,6 +59,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         },
     )
     app.state.settings = settings
+    # The engine connects lazily, so the app starts even when the database is down.
+    app.state.database = Database.from_settings(settings) if settings.DATABASE_URL else None
 
     if settings.CORS_ORIGINS:
         app.add_middleware(

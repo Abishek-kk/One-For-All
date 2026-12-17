@@ -10,6 +10,8 @@ from fastapi import FastAPI, Request, status
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.logging import get_logger
@@ -35,6 +37,21 @@ class AppError(Exception):
 class NotFoundError(AppError):
     status_code = status.HTTP_404_NOT_FOUND
     code = "not_found"
+
+
+class DatabaseUnavailableError(AppError):
+    status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+    code = "database_unavailable"
+
+    def __init__(self, message: str = "The database is temporarily unavailable.") -> None:
+        super().__init__(message)
+
+
+class DatabaseNotConfiguredError(DatabaseUnavailableError):
+    code = "database_not_configured"
+
+    def __init__(self) -> None:
+        super().__init__("The database is not configured.")
 
 
 def _error_response(
@@ -87,6 +104,16 @@ async def validation_exception_handler(
     )
 
 
+async def database_connection_error_handler(request: Request, exc: Exception) -> JSONResponse:
+    # Log the error type only: driver messages can include host and connection details.
+    logger.error(
+        "Database unavailable",
+        extra={"method": request.method, "path": request.url.path, "error": type(exc).__name__},
+    )
+    error = DatabaseUnavailableError()
+    return _error_response(error.status_code, error.code, error.message)
+
+
 async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
     logger.exception("Unhandled error", extra={"method": request.method, "path": request.url.path})
     return _error_response(
@@ -100,4 +127,7 @@ def register_exception_handlers(app: FastAPI) -> None:
     app.add_exception_handler(AppError, app_error_handler)
     app.add_exception_handler(StarletteHTTPException, http_exception_handler)
     app.add_exception_handler(RequestValidationError, validation_exception_handler)
+    # Connection failures and pool exhaustion while handling a request.
+    app.add_exception_handler(OperationalError, database_connection_error_handler)
+    app.add_exception_handler(PoolTimeoutError, database_connection_error_handler)
     app.add_exception_handler(Exception, unhandled_exception_handler)

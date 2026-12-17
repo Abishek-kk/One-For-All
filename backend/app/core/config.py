@@ -5,12 +5,17 @@ from typing import Annotated, Literal
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+from sqlalchemy.engine import URL, make_url
+from sqlalchemy.exc import ArgumentError
 
 Environment = Literal["development", "test", "staging", "production"]
 LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
 
 # Only acceptable for local development; rejected when ENVIRONMENT is staging or production.
 _DEV_SECRET_KEY = "dev-only-insecure-secret-key-change-me"  # noqa: S105 (dev placeholder)
+# The placeholder password from .env.example; rejected when ENVIRONMENT is staging or production.
+_EXAMPLE_DB_PASSWORD = "change_this_password"  # noqa: S105 (documented placeholder)
+_DB_DRIVER = "postgresql+psycopg"
 
 
 class Settings(BaseSettings):
@@ -19,6 +24,8 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         case_sensitive=True,
         extra="ignore",
+        # Never echo submitted values (such as a DATABASE_URL with its password) in errors.
+        hide_input_in_errors=True,
     )
 
     APP_NAME: str = "Urban ATC API"
@@ -36,8 +43,22 @@ class Settings(BaseSettings):
     # Comma-separated in the environment, e.g. "http://localhost:8081,http://127.0.0.1:8081".
     CORS_ORIGINS: Annotated[list[str], NoDecode] = Field(default_factory=list)
 
-    # Not used until the database phase; nothing connects to it yet.
+    # postgresql+psycopg://user:password@host:5432/dbname. When unset, the API still starts and
+    # the readiness check reports the database as not configured.
     DATABASE_URL: SecretStr | None = None
+    DATABASE_POOL_SIZE: int = Field(default=5, ge=1)
+    DATABASE_MAX_OVERFLOW: int = Field(default=10, ge=0)
+    DATABASE_POOL_TIMEOUT: int = Field(
+        default=30, ge=1, description="Seconds to wait for a pooled connection."
+    )
+    DATABASE_POOL_RECYCLE: int = Field(
+        default=1800, ge=-1, description="Seconds before a connection is replaced."
+    )
+    DATABASE_CONNECT_TIMEOUT: int = Field(
+        default=5, ge=1, description="Seconds to wait when connecting."
+    )
+
+    # Not used until the Firebase phase.
     FIREBASE_PROJECT_ID: str | None = None
 
     LOG_LEVEL: LogLevel = "INFO"
@@ -48,6 +69,27 @@ class Settings(BaseSettings):
         if isinstance(value, str):
             return [origin.strip().rstrip("/") for origin in value.split(",") if origin.strip()]
         return value
+
+    @field_validator("DATABASE_URL", mode="before")
+    @classmethod
+    def _check_database_url(cls, value: object) -> object:
+        raw = value.get_secret_value() if isinstance(value, SecretStr) else value
+        if raw is None or (isinstance(raw, str) and not raw.strip()):
+            return None
+        if not isinstance(raw, str):
+            return value
+        # Messages below must never include the URL itself: it carries the password.
+        try:
+            url = make_url(raw.strip())
+        except ArgumentError:
+            raise ValueError("DATABASE_URL is not a valid database URL.") from None
+        if url.drivername == "postgresql":
+            url = url.set(drivername=_DB_DRIVER)
+        if url.drivername != _DB_DRIVER:
+            raise ValueError(f"DATABASE_URL must start with {_DB_DRIVER}://")
+        if not url.host or not url.database:
+            raise ValueError("DATABASE_URL must include a host and a database name.")
+        return SecretStr(url.render_as_string(hide_password=False))
 
     @field_validator("LOG_LEVEL", mode="before")
     @classmethod
@@ -70,11 +112,19 @@ class Settings(BaseSettings):
                 raise ValueError(f"DEBUG must be false when ENVIRONMENT is {self.ENVIRONMENT}.")
             if "*" in self.CORS_ORIGINS:
                 raise ValueError("CORS_ORIGINS must list explicit origins outside development.")
+            database_url = self.database_url_parts
+            if database_url is not None and database_url.password == _EXAMPLE_DB_PASSWORD:
+                raise ValueError("DATABASE_URL still uses the example password.")
         return self
 
     @property
     def is_deployed(self) -> bool:
         return self.ENVIRONMENT in ("staging", "production")
+
+    @property
+    def database_url_parts(self) -> URL | None:
+        """The parsed database URL. Use `render_as_string()` (password hidden) for display."""
+        return make_url(self.DATABASE_URL.get_secret_value()) if self.DATABASE_URL else None
 
 
 @lru_cache

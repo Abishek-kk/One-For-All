@@ -1,0 +1,33 @@
+# Local PostgreSQL 16 + PostGIS 3.4 for Urban ATC development.
+#
+# Credentials come from backend/.env (Docker Compose reads it automatically):
+#   DATABASE_NAME, DATABASE_USER, DATABASE_PASSWORD, DATABASE_PORT
+#
+#   docker compose up -d      start
+#   docker compose ps         status (wait for "healthy")
+#   docker compose down       stop; data is kept in the urban_atc_pgdata volume
+
+name: urban-atc
+
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DATABASE_NAME:-urban_atc}
+      POSTGRES_USER: ${DATABASE_USER:-urban_atc_user}
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?Set DATABASE_PASSWORD in backend/.env (see .env.example)}
+    ports:
+      # Bound to this computer only; the database is not reachable from the network.
+      - "127.0.0.1:${DATABASE_PORT:-5432}:5432"
+    volumes:
+      - urban_atc_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+volumes:
+  urban_atc_pgdata:

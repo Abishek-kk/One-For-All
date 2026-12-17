@@ -29,3 +29,18 @@ class ErrorBody(BaseModel):
 
 class ErrorResponse(BaseModel):
     error: ErrorBody
+
+
+DatabaseStatus = Literal["ok", "unavailable", "not_configured"]
+
+
+class ReadinessChecks(BaseModel):
+    database: DatabaseStatus = Field(
+        description="ok: SELECT 1 succeeded on a real connection. unavailable: the connection or "
+        "query failed. not_configured: DATABASE_URL is not set."
+    )
+
+
+class ReadinessResponse(BaseModel):
+    status: Literal["ready", "not_ready"]
+    checks: ReadinessChecks

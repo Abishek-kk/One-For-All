@@ -8,9 +8,22 @@ from app.core.config import Settings
 from app.main import create_app
 
 
+def pytest_addoption(parser: pytest.Parser) -> None:
+    parser.addoption(
+        "--require-db",
+        action="store_true",
+        help="Fail, instead of skip, integration tests when PostgreSQL is not reachable.",
+    )
+
+
 def make_settings(**overrides: object) -> Settings:
-    """Settings for tests. Ignores any local .env file so results never depend on it."""
-    values: dict[str, object] = {"ENVIRONMENT": "test", "LOG_LEVEL": "WARNING"}
+    """Settings for tests. Ignores any local .env file so results never depend on it, and
+    starts with no database unless a test asks for one."""
+    values: dict[str, object] = {
+        "ENVIRONMENT": "test",
+        "LOG_LEVEL": "WARNING",
+        "DATABASE_URL": None,
+    }
     values.update(overrides)
     return Settings(_env_file=None, **values)  # type: ignore[call-arg]
 
