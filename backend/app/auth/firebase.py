@@ -9,11 +9,12 @@ Tokens and credentials are never logged; failures are logged by kind only.
 
 import threading
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal, Protocol
 
 import firebase_admin
-from firebase_admin import auth, credentials
+from firebase_admin import auth, credentials, exceptions
 
 from app.core.config import Settings
 from app.core.exceptions import AuthNotConfiguredError, AuthProviderUnavailableError
@@ -33,6 +34,8 @@ class VerifiedToken:
     uid: str
     email: str | None
     email_verified: bool
+    # When the ID token stops being accepted (its `exp` claim); None if the verifier cannot say.
+    expires_at: datetime | None = None
 
 
 class InvalidTokenError(Exception):
@@ -123,11 +126,30 @@ class FirebaseTokenVerifier:
         if not isinstance(uid, str) or not uid.strip():
             raise InvalidTokenError("invalid")
         email = claims.get("email")
+        expiry = claims.get("exp")
         return VerifiedToken(
             uid=uid,
             email=email if isinstance(email, str) else None,
             email_verified=claims.get("email_verified") is True,
+            expires_at=(
+                datetime.fromtimestamp(expiry, tz=UTC) if isinstance(expiry, int | float) else None
+            ),
         )
+
+    def revoke_sessions(self, uid: str) -> None:
+        """Revoke every refresh token of `uid` (all devices). Needs the service account. ID
+        tokens already issued stay valid until they expire unless FIREBASE_CHECK_REVOKED=true."""
+        if self._credentials_path is None:
+            raise AuthNotConfiguredError()
+        app = self._get_app()
+        try:
+            auth.revoke_refresh_tokens(uid, app=app)
+        except (auth.UserNotFoundError, ValueError):
+            # Nothing to revoke for an identity Firebase no longer knows.
+            return
+        except exceptions.FirebaseError:
+            logger.error("Firebase session revocation failed")
+            raise AuthProviderUnavailableError() from None
 
 
 def build_token_verifier(settings: Settings) -> TokenVerifier | None:

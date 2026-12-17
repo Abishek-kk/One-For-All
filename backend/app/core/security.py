@@ -248,3 +248,68 @@ def ensure_can_assign_role(
         raise InvalidRoleAssignmentError("A central administrator has no department.")
     if target_role is not RoleCode.CENTRAL_ADMIN and target_department_id is None:
         raise InvalidRoleAssignmentError(f"A {target_role} must belong to a department.")
+
+
+# ------------------------------------------------------------------- administrator console
+
+# Who may use the administrator website. Field workers use the mobile app.
+ADMIN_ROLES: frozenset[RoleCode] = frozenset({RoleCode.DEPARTMENT_ADMIN, RoleCode.CENTRAL_ADMIN})
+
+
+class AdminRole(StrEnum):
+    """The administrator website's names for the two administrator roles."""
+
+    DEPARTMENT_ADMINISTRATOR = "DEPARTMENT_ADMINISTRATOR"
+    SYSTEM_ADMINISTRATOR = "SYSTEM_ADMINISTRATOR"
+
+
+_ADMIN_ROLE_BY_ROLE: dict[RoleCode, AdminRole] = {
+    RoleCode.DEPARTMENT_ADMIN: AdminRole.DEPARTMENT_ADMINISTRATOR,
+    RoleCode.CENTRAL_ADMIN: AdminRole.SYSTEM_ADMINISTRATOR,
+}
+
+
+def admin_role(user: AuthenticatedUser) -> AdminRole | None:
+    return _ADMIN_ROLE_BY_ROLE.get(user.role)
+
+
+def ensure_admin(user: AuthenticatedUser) -> None:
+    """The caller is an active department or system administrator. A department administrator
+    must also belong to a department: without one, no department record is in scope."""
+    ensure_active(user)
+    if user.role not in ADMIN_ROLES:
+        raise PermissionDeniedError(
+            "The administrator website is for department and system administrators. "
+            "Field workers use the mobile app.",
+            code="admin_access_required",
+        )
+    if user.role is RoleCode.DEPARTMENT_ADMIN and user.department_id is None:
+        raise PermissionDeniedError(
+            "This administrator account has no department.", code="admin_department_missing"
+        )
+
+
+def ensure_system_admin(user: AuthenticatedUser) -> None:
+    ensure_admin(user)
+    if user.role is not RoleCode.CENTRAL_ADMIN:
+        raise PermissionDeniedError(
+            "Only a system administrator may do this.", code="system_admin_required"
+        )
+
+
+def admin_department_filter(
+    user: AuthenticatedUser, requested: DepartmentCode | None
+) -> DepartmentCode | None:
+    """The department an administrator's list or dashboard query is limited to.
+
+    A system administrator gets what was asked for (None: every department). A department
+    administrator always gets their own department; asking for another one is refused rather
+    than silently answered with their own department's data."""
+    ensure_admin(user)
+    if user.scope is AccessScope.CITY:
+        return requested
+    if requested is not None and requested != user.department_code:
+        raise PermissionDeniedError(
+            "You can only view your own department's records.", code="department_out_of_scope"
+        )
+    return user.department_code

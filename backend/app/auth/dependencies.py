@@ -26,8 +26,10 @@ from app.core.security import (
     AuthenticatedUser,
     Permission,
     ensure_active,
+    ensure_admin,
     ensure_permissions,
     ensure_roles,
+    ensure_system_admin,
 )
 from app.db.session import DbSession
 from app.models.enums import RoleCode
@@ -103,6 +105,32 @@ def require_roles(*roles: RoleCode) -> Callable[..., AuthenticatedUser]:
 
     def dependency(user: CurrentUser) -> AuthenticatedUser:
         ensure_roles(user, *roles)
+        return user
+
+    return dependency
+
+
+def get_current_admin(user: CurrentUser) -> AuthenticatedUser:
+    """Dependency: an active department or system administrator (403 `admin_access_required`
+    for field workers)."""
+    ensure_admin(user)
+    return user
+
+
+def get_current_system_admin(user: CurrentUser) -> AuthenticatedUser:
+    ensure_system_admin(user)
+    return user
+
+
+AdminUser = Annotated[AuthenticatedUser, Depends(get_current_admin)]
+SystemAdminUser = Annotated[AuthenticatedUser, Depends(get_current_system_admin)]
+
+
+def require_admin_permissions(*permissions: Permission) -> Callable[..., AuthenticatedUser]:
+    """Dependency: an administrator who also holds every one of `permissions`."""
+
+    def dependency(user: AdminUser) -> AuthenticatedUser:
+        ensure_permissions(user, *permissions)
         return user
 
     return dependency

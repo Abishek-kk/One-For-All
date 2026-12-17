@@ -310,3 +310,20 @@ def test_build_token_verifier() -> None:
 def test_revocation_check_needs_service_account() -> None:
     with pytest.raises(ValueError, match="FIREBASE_CREDENTIALS_PATH"):
         make_settings(FIREBASE_PROJECT_ID="urban-atc", FIREBASE_CHECK_REVOKED=True)
+
+
+def test_token_expiry_is_read_from_exp_claim(
+    monkeypatch: pytest.MonkeyPatch, fake_firebase_app: list[object]
+) -> None:
+    claims = {"uid": "abc", "exp": 1_797_595_200}
+    result = _verifier_returning(monkeypatch, claims).verify("t")
+    assert result.expires_at is not None
+    assert result.expires_at.timestamp() == 1_797_595_200
+    assert result.expires_at.tzinfo is not None
+
+
+def test_revoking_sessions_needs_service_account(fake_firebase_app: list[object]) -> None:
+    verifier = FirebaseTokenVerifier(project_id="urban-atc-test", credentials_path=None)
+    with pytest.raises(AuthNotConfiguredError):
+        verifier.revoke_sessions("abc")
+    assert fake_firebase_app == []
