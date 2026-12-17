@@ -44,6 +44,7 @@ def test_single_linear_history() -> None:
     assert len(script.get_heads()) == 1
     revisions = [rev.revision for rev in script.walk_revisions()]
     assert revisions == [
+        "20261217_0006",
         "20261217_0005",
         "20261217_0004",
         "20261217_0003",
@@ -78,7 +79,7 @@ def test_every_geometry_column_gets_a_gist_index(upgrade_sql: str) -> None:
     ]
     for table, column in geometry_columns:
         assert f"ON {table} USING gist ({column});" in upgrade_sql, f"{table}.{column}"
-    assert upgrade_sql.count("USING gist") == len(geometry_columns) == 8
+    assert upgrade_sql.count("USING gist") == len(geometry_columns) == 9
 
 
 def test_sequences_exist_before_tables_use_them(upgrade_sql: str) -> None:

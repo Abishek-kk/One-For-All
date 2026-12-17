@@ -1,0 +1,19 @@
+{
+  "area": "chennai-central",
+  "bbox": [
+    80.22,
+    13.03,
+    80.29,
+    13.09
+  ],
+  "source": "OPENSTREETMAP",
+  "attribution": "\u00a9 OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright)",
+  "osm_base": "2026-12-17T14:00:50Z",
+  "converted_at": "2026-12-17T14:05:27+00:00",
+  "feature_counts": {
+    "roads": 1743,
+    "intersections": 1104,
+    "places": 765,
+    "utilities": 51
+  }
+}

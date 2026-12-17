@@ -68,6 +68,13 @@ class Settings(BaseSettings):
     # account and costs one call to Firebase per request.
     FIREBASE_CHECK_REVOKED: bool = False
 
+    # GIS (OpenStreetMap download and demo data). Paths are relative to the backend folder.
+    GIS_DATA_DIR: Path = Path("data")
+    OSM_AREA_NAME: str = Field(default="chennai-central", pattern=r"^[a-z0-9][a-z0-9-]{0,62}$")
+    # min_lon,min_lat,max_lon,max_lat in EPSG:4326. Default: central Chennai (about 7 x 7 km).
+    OSM_BBOX: str = "80.22,13.03,80.29,13.09"
+    OVERPASS_URL: str = "https://overpass-api.de/api/interpreter"
+
     LOG_LEVEL: LogLevel = "INFO"
 
     @field_validator("CORS_ORIGINS", mode="before")

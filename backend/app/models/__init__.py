@@ -8,6 +8,7 @@ from app.models.department import Department
 from app.models.evidence import Evidence
 from app.models.incident import Incident
 from app.models.notification import Notification
+from app.models.place import Place
 from app.models.planned_work import PlannedWork
 from app.models.task import Task, TaskProgressUpdate
 from app.models.user import Role, User
@@ -23,6 +24,7 @@ __all__ = [
     "Incident",
     "InfrastructureAsset",
     "Notification",
+    "Place",
     "PlannedWork",
     "Role",
     "Task",

@@ -1,0 +1,1096 @@
+{
+ "type": "FeatureCollection",
+ "metadata": {
+  "data_source": "SIMULATED",
+  "seed": 2026,
+  "bbox": [
+   80.22,
+   13.03,
+   80.29,
+   13.09
+  ],
+  "disclaimer": "Synthetic sample data for the Urban ATC prototype. Not real infrastructure; do not use for field work."
+ },
+ "features": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      80.244386,
+      13.082748
+     ],
+     [
+      80.242531,
+      13.082393
+     ],
+     [
+      80.240988,
+      13.082703
+     ],
+     [
+      80.239483,
+      13.082885
+     ]
+    ]
+   },
+   "properties": {
+    "asset_code": "SIM-WTR-PIPE-001",
+    "name": "[SIMULATED] Sample water main 1",
+    "category": "WATER_PIPELINE",
+    "department": "WATER",
+    "description": "Synthetic sample asset for demonstration only.",
+    "simulated": true,
+    "disclaimer": "Synthetic sample data for the Urban ATC prototype. Not real infrastructure; do not use for field work.",
+    "diameter_mm": 450,
+    "material": "HDPE"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      80.239708,
+      13.065756
+     ],
+     [
+      80.240869,
+      13.066467
+     ],
+     [
+      80.242472,
+      13.066857
+     ],
+     [
+      80.243552,
+      13.066925
+     ],
+     [
+      80.24546,
+      13.06753
+     ],
+     [
+      80.247243,
+      13.067325
+     ],
+     [
+      80.248423,
+      13.066505
+     ]
+    ]
+   },
+   "properties": {
+    "asset_code": "SIM-WTR-PIPE-002",
+    "name": "[SIMULATED] Sample water main 2",
+    "category": "WATER_PIPELINE",
+    "department": "WATER",
+    "description": "Synthetic sample asset for demonstration only.",
+    "simulated": true,
+    "disclaimer": "Synthetic sample data for the Urban ATC prototype. Not real infrastructure; do not use for field work.",
+    "diameter_mm": 150,
+    "material": "HDPE"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      80.230872,
+      13.061918
+     ],
+     [
+      80.232463,
+      13.062111
+     ],
+     [
+      80.233658,
+      13.062001
+     ],
+     [
+      80.234808,
+      13.061468
+     ],
+     [
+      80.235672,
+      13.061107
+     ],
+     [
+      80.23672,
+      13.060062
+     ]
+    ]
+   },
+   "properties": {
+    "asset_code": "SIM-WTR-PIPE-003",
+    "name": "[SIMULATED] Sample water main 3",
+    "category": "WATER_PIPELINE",
+    "department": "WATER",
+    "description": "Synthetic sample asset for demonstration only.",
+    "simulated": true,
+    "disclaimer": "Synthetic sample data for the Urban ATC prototype. Not real infrastructure; do not use for field work.",
+    "diameter_mm": 150,
+    "material": "CI"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      80.249011,
+      13.061242
+     ],
+     [
+      80.247422,
+      13.062445
+     ],
+     [
+      80.246016,
+      13.063539
+     ],
+     [
+      80.244732,
+      13.064703
+     ],
+     [
+      80.243769,
+      13.066404
+     ],
+     [
+      80.24301,
+      13.067823
+     ],
+     [
+      80.242656,
+      13.069095
+     ]
+    ]
+   },
+   "properties": {
+    "asset_code": "SIM-WTR-PIPE-004",
+    "name": "[SIMULATED] Sample water main 4",
+    "category": "WATER_PIPELINE",
+    "department": "WATER",
+    "description": "Synthetic sample asset for demonstration only.",
+    "simulated": true,
+    "disclaimer": "Synthetic sample data for the Urban ATC prototype. Not real infrastructure; do not use for field work.",
+    "diameter_mm": 200,
+    "material": "CI"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      80.275558,
+      13.040949
+     ],
+     [
+      80.273887,
+      13.040726
+     ],
+     [
+      80.271988,
+      13.041352
+     ],
+     [
+      80.27068,
+      13.041449
+     ],
+     [
+      80.269431,
+      13.04224
+     ]
+    ]
+   },
+   "properties": {
+    "asset_code": "SIM-WTR-PIPE-005",
+    "name": "[SIMULATED] Sample water main 5",
+    "category": "WATER_PIPELINE",
+    "department": "WATER",
+    "description": "Synthetic sample asset for demonstration only.",
+    "simulated": true,
+    "disclaimer": "Synthetic sample data for the Urban ATC prototype. Not real infrastructure; do not use for field work.",
+    "diameter_mm": 450,
+    "material": "CI"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      80.237509,
+      13.076725
+     ],
+     [
+      80.236966,
+      13.078498
+     ],
+     [
+      80.237267,
+      13.080232
+     ],
+     [
+      80.237975,
+      13.081256
+     ],
+     [
+      80.238459,
+      13.082814
+     ],
+     [
+      80.238913,
+      13.084471
+     ],
+     [
+      80.239259,
+      13.085751
+     ]
+    ]
+   },
+   "properties": {
+    "asset_code": "SIM-WTR-PIPE-006",
+    "name": "[SIMULATED] Sample water main 6",
+    "category": "WATER_PIPELINE",
+    "department": "WATER",
+    "description": "Synthetic sample asset for demonstration only.",
+    "simulated": true,
+    "disclaimer": "Synthetic sample data for the Urban ATC prototype. Not real infrastructure; do not use for field work.",
+    "diameter_mm": 150,
+    "material": "CI"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     80.244219,
+     13.081007
+    ]
+   },
+   "properties": {
+    "asset_code": "SIM-WTR-AST-001",
+    "name": "[SIMULATED] Sample valve 1",
+    "category": "WATER_ASSET",
+    "department": "WATER",
+    "description": "Synthetic sample asset for demonstration only.",
+    "simulated": true,
+    "disclaimer": "Synthetic sample data for the Urban ATC prototype. Not real infrastructure; do not use for field work.",
+    "asset_type": "VALVE"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     80.231384,
+     13.069542
+    ]
+   },
+   "properties": {
+    "asset_code": "SIM-WTR-AST-002",
+    "name": "[SIMULATED] Sample valve 2",
+    "category": "WATER_ASSET",
+    "department": "WATER",
+    "description": "Synthetic sample asset for demonstration only.",
+    "simulated": true,
+    "disclaimer": "Synthetic sample data for the Urban ATC prototype. Not real infrastructure; do not use for field work.",
+    "asset_type": "VALVE"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     80.271763,
+     13.060765
+    ]
+   },
+   "properties": {
+    "asset_code": "SIM-WTR-AST-003",
+    "name": "[SIMULATED] Sample valve 3",
+    "category": "WATER_ASSET",
+    "department": "WATER",
+    "description": "Synthetic sample asset for demonstration only.",
+    "simulated": true,
+    "disclaimer": "Synthetic sample data for the Urban ATC prototype. Not real infrastructure; do not use for field work.",
+    "asset_type": "VALVE"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     80.252232,
+     13.08345
+    ]
+   },
+   "properties": {
+    "asset_code": "SIM-WTR-AST-004",
+    "name": "[SIMULATED] Sample valve 4",
+    "category": "WATER_ASSET",
+    "department": "WATER",
+    "description": "Synthetic sample asset for demonstration only.",
+    "simulated": true,
+    "disclaimer": "Synthetic sample data for the Urban ATC prototype. Not real infrastructure; do not use for field work.",
+    "asset_type": "VALVE"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     80.282475,
+     13.077259
+    ]
+   },
+   "properties": {
+    "asset_code": "SIM-WTR-AST-005",
+    "name": "[SIMULATED] Sample pumping station 5",
+    "category": "WATER_ASSET",
+    "department": "WATER",
+    "description": "Synthetic sample asset for demonstration only.",
+    "simulated": true,
+    "disclaimer": "Synthetic sample data for the Urban ATC prototype. Not real infrastructure; do not use for field work.",
+    "asset_type": "PUMPING_STATION"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     80.253774,
+     13.03804
+    ]
+   },
+   "properties": {
+    "asset_code": "SIM-WTR-AST-006",
+    "name": "[SIMULATED] Sample overhead tank 6",
+    "category": "WATER_ASSET",
+    "department": "WATER",
+    "description": "Synthetic sample asset for demonstration only.",
+    "simulated": true,
+    "disclaimer": "Synthetic sample data for the Urban ATC prototype. Not real infrastructure; do not use for field work.",
+    "asset_type": "OVERHEAD_TANK"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     80.241268,
+     13.05992
+    ]
+   },
+   "properties": {
+    "asset_code": "SIM-WTR-AST-007",
+    "name": "[SIMULATED] Sample meter chamber 7",
+    "category": "WATER_ASSET",
+    "department": "WATER",
+    "description": "Synthetic sample asset for demonstration only.",
+    "simulated": true,
+    "disclaimer": "Synthetic sample data for the Urban ATC prototype. Not real infrastructure; do not use for field work.",
+    "asset_type": "METER_CHAMBER"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      80.231284,
+      13.072477
+     ],
+     [
+      80.231711,
+      13.071875
+     ],
+     [
+      80.232754,
+      13.071364
+     ],
+     [
+      80.233254,
+      13.070752
+     ],
+     [
+      80.233597,
+      13.069914
+     ]
+    ]
+   },
+   "properties": {
+    "asset_code": "SIM-WTR-DRN-001",
+    "name": "[SIMULATED] Sample storm drain 1",
+    "category": "DRAINAGE",
+    "department": "WATER",
+    "description": "Synthetic sample asset for demonstration only.",
+    "simulated": true,
+    "disclaimer": "Synthetic sample data for the Urban ATC prototype. Not real infrastructure; do not use for field work.",
+    "width_m": 1.2
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      80.228226,
+      13.062341
+     ],
+     [
+      80.229158,
+      13.061982
+     ],
+     [
+      80.230377,
+      13.062127
+     ],
+     [
+      80.231796,
+      13.062192
+     ],
+     [
+      80.232982,
+      13.061814
+     ]
+    ]
+   },
+   "properties": {
+    "asset_code": "SIM-WTR-DRN-002",
+    "name": "[SIMULATED] Sample storm drain 2",
+    "category": "DRAINAGE",
+    "department": "WATER",
+    "description": "Synthetic sample asset for demonstration only.",
+    "simulated": true,
+    "disclaimer": "Synthetic sample data for the Urban ATC prototype. Not real infrastructure; do not use for field work.",
+    "width_m": 0.6
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     80.257693,
+     13.058638
+    ]
+   },
+   "properties": {
+    "asset_code": "SIM-ELE-TRF-001",
+    "name": "[SIMULATED] Sample distribution transformer 1",
+    "category": "ELECTRICITY_ASSET",
+    "department": "ELECTRICITY",
+    "description": "Synthetic sample asset for demonstration only.",
+    "simulated": true,
+    "disclaimer": "Synthetic sample data for the Urban ATC prototype. Not real infrastructure; do not use for field work.",
+    "asset_type": "DISTRIBUTION_TRANSFORMER",
+    "rating_kva": 250
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     80.281947,
+     13.07895
+    ]
+   },
+   "properties": {
+    "asset_code": "SIM-ELE-TRF-002",
+    "name": "[SIMULATED] Sample distribution transformer 2",
+    "category": "ELECTRICITY_ASSET",
+    "department": "ELECTRICITY",
+    "description": "Synthetic sample asset for demonstration only.",
+    "simulated": true,
+    "disclaimer": "Synthetic sample data for the Urban ATC prototype. Not real infrastructure; do not use for field work.",
+    "asset_type": "DISTRIBUTION_TRANSFORMER",
+    "rating_kva": 630
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     80.242692,
+     13.055856
+    ]
+   },
+   "properties": {
+    "asset_code": "SIM-ELE-TRF-003",
+    "name": "[SIMULATED] Sample distribution transformer 3",
+    "category": "ELECTRICITY_ASSET",
+    "department": "ELECTRICITY",
+    "description": "Synthetic sample asset for demonstration only.",
+    "simulated": true,
+    "disclaimer": "Synthetic sample data for the Urban ATC prototype. Not real infrastructure; do not use for field work.",
+    "asset_type": "DISTRIBUTION_TRANSFORMER",
+    "rating_kva": 250
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     80.280581,
+     13.074285
+    ]
+   },
+   "properties": {
+    "asset_code": "SIM-ELE-TRF-004",
+    "name": "[SIMULATED] Sample distribution transformer 4",
+    "category": "ELECTRICITY_ASSET",
+    "department": "ELECTRICITY",
+    "description": "Synthetic sample asset for demonstration only.",
+    "simulated": true,
+    "disclaimer": "Synthetic sample data for the Urban ATC prototype. Not real infrastructure; do not use for field work.",
+    "asset_type": "DISTRIBUTION_TRANSFORMER",
+    "rating_kva": 630
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     80.243593,
+     13.055567
+    ]
+   },
+   "properties": {
+    "asset_code": "SIM-ELE-TRF-005",
+    "name": "[SIMULATED] Sample distribution transformer 5",
+    "category": "ELECTRICITY_ASSET",
+    "department": "ELECTRICITY",
+    "description": "Synthetic sample asset for demonstration only.",
+    "simulated": true,
+    "disclaimer": "Synthetic sample data for the Urban ATC prototype. Not real infrastructure; do not use for field work.",
+    "asset_type": "DISTRIBUTION_TRANSFORMER",
+    "rating_kva": 250
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     80.256178,
+     13.044714
+    ]
+   },
+   "properties": {
+    "asset_code": "SIM-ELE-TRF-006",
+    "name": "[SIMULATED] Sample distribution transformer 6",
+    "category": "ELECTRICITY_ASSET",
+    "department": "ELECTRICITY",
+    "description": "Synthetic sample asset for demonstration only.",
+    "simulated": true,
+    "disclaimer": "Synthetic sample data for the Urban ATC prototype. Not real infrastructure; do not use for field work.",
+    "asset_type": "DISTRIBUTION_TRANSFORMER",
+    "rating_kva": 250
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     80.281979,
+     13.054423
+    ]
+   },
+   "properties": {
+    "asset_code": "SIM-ELE-TRF-007",
+    "name": "[SIMULATED] Sample distribution transformer 7",
+    "category": "ELECTRICITY_ASSET",
+    "department": "ELECTRICITY",
+    "description": "Synthetic sample asset for demonstration only.",
+    "simulated": true,
+    "disclaimer": "Synthetic sample data for the Urban ATC prototype. Not real infrastructure; do not use for field work.",
+    "asset_type": "DISTRIBUTION_TRANSFORMER",
+    "rating_kva": 250
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     80.228621,
+     13.05229
+    ]
+   },
+   "properties": {
+    "asset_code": "SIM-ELE-TRF-008",
+    "name": "[SIMULATED] Sample distribution transformer 8",
+    "category": "ELECTRICITY_ASSET",
+    "department": "ELECTRICITY",
+    "description": "Synthetic sample asset for demonstration only.",
+    "simulated": true,
+    "disclaimer": "Synthetic sample data for the Urban ATC prototype. Not real infrastructure; do not use for field work.",
+    "asset_type": "DISTRIBUTION_TRANSFORMER",
+    "rating_kva": 500
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     80.280551,
+     13.082432
+    ]
+   },
+   "properties": {
+    "asset_code": "SIM-WST-PT-001",
+    "name": "[SIMULATED] Sample waste collection point 1",
+    "category": "WASTE_FACILITY",
+    "department": "WASTE_MANAGEMENT",
+    "description": "Synthetic sample asset for demonstration only.",
+    "simulated": true,
+    "disclaimer": "Synthetic sample data for the Urban ATC prototype. Not real infrastructure; do not use for field work.",
+    "asset_type": "COLLECTION_POINT",
+    "bins": 2
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     80.255611,
+     13.051319
+    ]
+   },
+   "properties": {
+    "asset_code": "SIM-WST-PT-002",
+    "name": "[SIMULATED] Sample waste collection point 2",
+    "category": "WASTE_FACILITY",
+    "department": "WASTE_MANAGEMENT",
+    "description": "Synthetic sample asset for demonstration only.",
+    "simulated": true,
+    "disclaimer": "Synthetic sample data for the Urban ATC prototype. Not real infrastructure; do not use for field work.",
+    "asset_type": "COLLECTION_POINT",
+    "bins": 4
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     80.252068,
+     13.080863
+    ]
+   },
+   "properties": {
+    "asset_code": "SIM-WST-PT-003",
+    "name": "[SIMULATED] Sample waste collection point 3",
+    "category": "WASTE_FACILITY",
+    "department": "WASTE_MANAGEMENT",
+    "description": "Synthetic sample asset for demonstration only.",
+    "simulated": true,
+    "disclaimer": "Synthetic sample data for the Urban ATC prototype. Not real infrastructure; do not use for field work.",
+    "asset_type": "COLLECTION_POINT",
+    "bins": 4
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     80.281388,
+     13.06361
+    ]
+   },
+   "properties": {
+    "asset_code": "SIM-WST-PT-004",
+    "name": "[SIMULATED] Sample waste collection point 4",
+    "category": "WASTE_FACILITY",
+    "department": "WASTE_MANAGEMENT",
+    "description": "Synthetic sample asset for demonstration only.",
+    "simulated": true,
+    "disclaimer": "Synthetic sample data for the Urban ATC prototype. Not real infrastructure; do not use for field work.",
+    "asset_type": "COLLECTION_POINT",
+    "bins": 2
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     80.234649,
+     13.060989
+    ]
+   },
+   "properties": {
+    "asset_code": "SIM-WST-PT-005",
+    "name": "[SIMULATED] Sample waste collection point 5",
+    "category": "WASTE_FACILITY",
+    "department": "WASTE_MANAGEMENT",
+    "description": "Synthetic sample asset for demonstration only.",
+    "simulated": true,
+    "disclaimer": "Synthetic sample data for the Urban ATC prototype. Not real infrastructure; do not use for field work.",
+    "asset_type": "COLLECTION_POINT",
+    "bins": 4
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     80.262253,
+     13.057924
+    ]
+   },
+   "properties": {
+    "asset_code": "SIM-WST-PT-006",
+    "name": "[SIMULATED] Sample waste collection point 6",
+    "category": "WASTE_FACILITY",
+    "department": "WASTE_MANAGEMENT",
+    "description": "Synthetic sample asset for demonstration only.",
+    "simulated": true,
+    "disclaimer": "Synthetic sample data for the Urban ATC prototype. Not real infrastructure; do not use for field work.",
+    "asset_type": "COLLECTION_POINT",
+    "bins": 2
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     80.265496,
+     13.038303
+    ]
+   },
+   "properties": {
+    "asset_code": "SIM-WST-PT-007",
+    "name": "[SIMULATED] Sample waste collection point 7",
+    "category": "WASTE_FACILITY",
+    "department": "WASTE_MANAGEMENT",
+    "description": "Synthetic sample asset for demonstration only.",
+    "simulated": true,
+    "disclaimer": "Synthetic sample data for the Urban ATC prototype. Not real infrastructure; do not use for field work.",
+    "asset_type": "COLLECTION_POINT",
+    "bins": 4
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     80.227608,
+     13.06742
+    ]
+   },
+   "properties": {
+    "asset_code": "SIM-WST-PT-008",
+    "name": "[SIMULATED] Sample waste collection point 8",
+    "category": "WASTE_FACILITY",
+    "department": "WASTE_MANAGEMENT",
+    "description": "Synthetic sample asset for demonstration only.",
+    "simulated": true,
+    "disclaimer": "Synthetic sample data for the Urban ATC prototype. Not real infrastructure; do not use for field work.",
+    "asset_type": "COLLECTION_POINT",
+    "bins": 2
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     80.22826,
+     13.062256
+    ]
+   },
+   "properties": {
+    "asset_code": "SIM-WST-PT-009",
+    "name": "[SIMULATED] Sample waste collection point 9",
+    "category": "WASTE_FACILITY",
+    "department": "WASTE_MANAGEMENT",
+    "description": "Synthetic sample asset for demonstration only.",
+    "simulated": true,
+    "disclaimer": "Synthetic sample data for the Urban ATC prototype. Not real infrastructure; do not use for field work.",
+    "asset_type": "COLLECTION_POINT",
+    "bins": 2
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     80.252167,
+     13.072837
+    ]
+   },
+   "properties": {
+    "asset_code": "SIM-WST-PT-010",
+    "name": "[SIMULATED] Sample waste collection point 10",
+    "category": "WASTE_FACILITY",
+    "department": "WASTE_MANAGEMENT",
+    "description": "Synthetic sample asset for demonstration only.",
+    "simulated": true,
+    "disclaimer": "Synthetic sample data for the Urban ATC prototype. Not real infrastructure; do not use for field work.",
+    "asset_type": "COLLECTION_POINT",
+    "bins": 2
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       80.25405,
+       13.069003
+      ],
+      [
+       80.254696,
+       13.069003
+      ],
+      [
+       80.254696,
+       13.06941
+      ],
+      [
+       80.25405,
+       13.06941
+      ],
+      [
+       80.25405,
+       13.069003
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "asset_code": "SIM-WST-TS-001",
+    "name": "[SIMULATED] Sample waste transfer station",
+    "category": "WASTE_FACILITY",
+    "department": "WASTE_MANAGEMENT",
+    "description": "Synthetic sample asset for demonstration only.",
+    "simulated": true,
+    "disclaimer": "Synthetic sample data for the Urban ATC prototype. Not real infrastructure; do not use for field work.",
+    "asset_type": "TRANSFER_STATION"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      80.226804,
+      13.067341
+     ],
+     [
+      80.229027,
+      13.066931
+     ],
+     [
+      80.230957,
+      13.067268
+     ],
+     [
+      80.232244,
+      13.067941
+     ],
+     [
+      80.234243,
+      13.068905
+     ],
+     [
+      80.235375,
+      13.069623
+     ],
+     [
+      80.236436,
+      13.070932
+     ],
+     [
+      80.238424,
+      13.071756
+     ],
+     [
+      80.239517,
+      13.072509
+     ]
+    ]
+   },
+   "properties": {
+    "asset_code": "SIM-WST-RT-001",
+    "name": "[SIMULATED] Sample collection route 1",
+    "category": "WASTE_ROUTE",
+    "department": "WASTE_MANAGEMENT",
+    "description": "Synthetic sample asset for demonstration only.",
+    "simulated": true,
+    "disclaimer": "Synthetic sample data for the Urban ATC prototype. Not real infrastructure; do not use for field work.",
+    "shift": "NIGHT"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      80.251741,
+      13.061373
+     ],
+     [
+      80.251828,
+      13.060171
+     ],
+     [
+      80.252217,
+      13.059148
+     ],
+     [
+      80.253388,
+      13.057949
+     ],
+     [
+      80.254842,
+      13.056892
+     ],
+     [
+      80.256083,
+      13.055111
+     ],
+     [
+      80.256989,
+      13.05443
+     ],
+     [
+      80.257832,
+      13.053142
+     ],
+     [
+      80.258628,
+      13.051206
+     ]
+    ]
+   },
+   "properties": {
+    "asset_code": "SIM-WST-RT-002",
+    "name": "[SIMULATED] Sample collection route 2",
+    "category": "WASTE_ROUTE",
+    "department": "WASTE_MANAGEMENT",
+    "description": "Synthetic sample asset for demonstration only.",
+    "simulated": true,
+    "disclaimer": "Synthetic sample data for the Urban ATC prototype. Not real infrastructure; do not use for field work.",
+    "shift": "MORNING"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       80.23205,
+       13.070887
+      ],
+      [
+       80.232603,
+       13.070887
+      ],
+      [
+       80.232603,
+       13.07105
+      ],
+      [
+       80.23205,
+       13.07105
+      ],
+      [
+       80.23205,
+       13.070887
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "asset_code": "SIM-RD-WZ-001",
+    "name": "[SIMULATED] Sample road work zone 1",
+    "category": "ROAD",
+    "department": "ROADS_TRAFFIC",
+    "description": "Synthetic sample asset for demonstration only.",
+    "simulated": true,
+    "disclaimer": "Synthetic sample data for the Urban ATC prototype. Not real infrastructure; do not use for field work.",
+    "feature": "work_zone"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       80.258281,
+       13.063429
+      ],
+      [
+       80.258834,
+       13.063429
+      ],
+      [
+       80.258834,
+       13.063592
+      ],
+      [
+       80.258281,
+       13.063592
+      ],
+      [
+       80.258281,
+       13.063429
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "asset_code": "SIM-RD-WZ-002",
+    "name": "[SIMULATED] Sample road work zone 2",
+    "category": "ROAD",
+    "department": "ROADS_TRAFFIC",
+    "description": "Synthetic sample asset for demonstration only.",
+    "simulated": true,
+    "disclaimer": "Synthetic sample data for the Urban ATC prototype. Not real infrastructure; do not use for field work.",
+    "feature": "work_zone"
+   }
+  }
+ ]
+}

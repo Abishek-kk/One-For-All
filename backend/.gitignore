@@ -25,3 +25,6 @@ htmlcov/
 # Local databases
 *.db
 *.sqlite3
+
+# OpenStreetMap raw Overpass responses (local download cache; converted GeoJSON is kept)
+data/osm/*/raw/

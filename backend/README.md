@@ -71,7 +71,16 @@ backend/
 │   │           ├── auth.py      GET /api/v1/auth/me and /api/v1/auth/permissions
 │   │           ├── users.py     GET /api/v1/users/me
 │   │           ├── incidents.py     /api/v1/incidents
-│   │           └── planned_works.py /api/v1/planned-works
+│   │           ├── planned_works.py /api/v1/planned-works
+│   │           └── gis.py           /api/v1/gis/*
+│   ├── gis/
+│   │   ├── overpass.py          OpenStreetMap download (Overpass, cached) and GeoJSON conversion
+│   │   ├── geojson.py           GeoJSON validation for imports
+│   │   ├── importer.py          GeoJSON -> PostGIS with an import report
+│   │   ├── queries.py           Nearby / bbox / incident-marker spatial queries
+│   │   ├── simulated.py         Labelled synthetic sample data generator
+│   │   ├── sources.py           Data source labels, visibility and reliability rules
+│   │   └── cli.py               python -m app.gis.cli ...
 │   ├── auth/
 │   │   ├── firebase.py          Firebase Admin ID token verification (initialised once, lazily)
 │   │   ├── service.py           Verified identity -> PostgreSQL user (and first-sign-in linking)
@@ -102,7 +111,11 @@ backend/
 ├── alembic/
 │   ├── env.py                   Reads DATABASE_URL from settings
 │   └── versions/                0001 enable PostGIS, 0002 schema, 0003 seed departments/roles,
-│                                0004 users.firebase_uid, 0005 planned work starts PENDING
+│                                0004 users.firebase_uid, 0005 planned work starts PENDING,
+│                                0006 places table + WATER_ASSET category
+├── data/
+│   ├── osm/chennai-central/     OpenStreetMap layers as GeoJSON (raw/ cache is git-ignored)
+│   └── simulated/               SIMULATED sample infrastructure (GeoJSON)
 ├── tests/
 │   ├── test_health.py           No database needed
 │   ├── test_database.py         No database needed
@@ -665,6 +678,112 @@ Planned work:  PENDING -> UNDER_REVIEW | APPROVED | REJECTED
 Every submission and status change adds an `audit_logs` row: actor, record, action
 (`INCIDENT_SUBMITTED`, `INCIDENT_STATUS_CHANGED`, `PLANNED_WORK_SUBMITTED`,
 `PLANNED_WORK_STATUS_CHANGED`), previous and new status, the optional note, and the time.
+
+## GIS and map data
+
+### Data sources: real versus simulated
+
+Every infrastructure row records its `data_source`, and imports are always stored
+`UNVERIFIED`:
+
+| `data_source`     | What it is                                              | Reliability | Who sees it            |
+| ----------------- | ------------------------------------------------------- | ----------- | ---------------------- |
+| `OPENSTREETMAP`   | Real public map data, © OpenStreetMap contributors (ODbL) | MEDIUM    | Every signed-in user   |
+| `SIMULATED`       | **Synthetic sample data** for the prototype, not real    | LOW         | Owning department + central admins |
+| anything else (e.g. `OFFICIAL:CMWSSB`) | An imported official/other dataset | as given / UNKNOWN | Owning department + central admins |
+
+OpenStreetMap is **not** a utility register: it has roads, places and whatever infrastructure
+mappers tagged (some substations, a transmission line, water towers, drains), never a
+complete water pipeline or electricity distribution network. Where no official data exists,
+`data/simulated/chennai_simulated_assets.geojson` provides clearly labelled samples: every
+name starts with `[SIMULATED]`, `attributes.simulated` is `true`, a disclaimer is attached,
+and API responses carry `properties.simulated: true`. The shapes are random (fixed seed), do
+not trace real pipes, and no electricity network connections are generated.
+
+### Chennai coverage (shipped data)
+
+Area `chennai-central`, bbox `80.22,13.03,80.29,13.09` (about 7.6 x 6.6 km, central Chennai),
+OSM snapshot 2026-12-17:
+
+| Layer (`data/osm/chennai-central/`) | Features | Stored as |
+| --- | --- | --- |
+| `roads.geojson` (motorway to tertiary) | 1,743 LineStrings | assets, ROAD |
+| `intersections.geojson` (junctions of different roads) | 1,104 Points | assets, ROAD (`feature: intersection`) |
+| `places.geojson` | 765: 224 hospitals, 162 schools, 126 hotels, 120 public facilities, 93 parks, 40 colleges | `places` table |
+| `utilities.geojson` | 51: 17 water, 12 electricity assets, 1 power line, 14 drains, 7 waste | assets |
+| `data/simulated/chennai_simulated_assets.geojson` | 38 SIMULATED: 6 water mains, 7 water assets, 2 drains, 8 transformers, 10 waste points, 1 transfer station, 2 waste routes, 2 road work zones | assets |
+
+### Loading data
+
+```bash
+python -m app.gis.cli load-demo            # import everything above (needs DATABASE_URL)
+python -m app.gis.cli fetch-osm            # re-download another area / refresh (cached)
+python -m app.gis.cli fetch-osm --area chennai-south --bbox 80.20,12.95,80.27,13.03
+python -m app.gis.cli generate-simulated   # rewrite the simulated sample file
+python -m app.gis.cli import-geojson my.geojson --data-source OFFICIAL:CMWSSB
+```
+
+`fetch-osm` sends three Overpass queries per area with an identifying User-Agent, retries a
+busy server twice with a pause, and caches raw responses in `data/osm/<area>/raw/`
+(git-ignored); it does not download again unless `--refresh`. Re-importing is safe: existing
+asset codes are skipped as duplicates and places are refreshed in place.
+
+GeoJSON import rules (CLI and API): a FeatureCollection in EPSG:4326 (a `crs` naming another
+system rejects the file); Point, LineString, Polygon and their Multi forms; coordinates in
+range, polygons closed and not self-intersecting (altitude is dropped); each feature needs
+`asset_code`, `name` and `category` (`department` defaults from the category). Other
+properties are kept as `attributes`. `verification_status` and `data_source` in a file are
+ignored. The report:
+
+```json
+{"data_source": "SIMULATED", "total": 38, "imported": 38, "updated": 0,
+ "duplicates": 0, "rejected": 0, "errors": []}
+```
+
+### GIS endpoints
+
+All need a Firebase ID token. Import is CENTRAL_ADMIN only.
+
+| Endpoint | Returns |
+| --- | --- |
+| `GET /api/v1/gis/infrastructure?bbox=&category=&department_id=&limit=500&offset=0` | GeoJSON FeatureCollection (+ `total`, `limit`, `offset`, `attribution`) |
+| `GET /api/v1/gis/nearby-assets?latitude=&longitude=&radius_m=500&category=&limit=50` | GeoJSON FeatureCollection, nearest first, `properties.distance_m` |
+| `GET /api/v1/gis/nearby-places?latitude=&longitude=&radius_m=1000&category=HOSPITAL&category=SCHOOL` | `{center, radius_m, items: [place markers], attribution}` |
+| `GET /api/v1/gis/incidents?bbox=&status=&department_id=` | `{items: [incident markers], total, limit, offset}` (same scope as `/incidents`) |
+| `POST /api/v1/gis/import/geojson` `{"data_source": "...", "geojson": {...}}` | Import report |
+
+`bbox` is `min_lon,min_lat,max_lon,max_lat`, at most 0.5 degrees across. Radius: up to 5 km
+for assets, 10 km for places. Distances are metres on the WGS 84 spheroid (PostGIS
+`geography`); candidates are pre-filtered with the GiST index.
+
+Asset feature (`/infrastructure`, `/nearby-assets`):
+
+```json
+{"type": "Feature", "id": "…", "geometry": {"type": "LineString", "coordinates": [[80.27, 13.08], …]},
+ "properties": {"id": "…", "asset_code": "OSM-W123", "name": "Anna Salai", "category": "ROAD",
+   "department_code": "ROADS_TRAFFIC", "data_source": "OPENSTREETMAP", "simulated": false,
+   "data_reliability": "MEDIUM", "verification_status": "UNVERIFIED",
+   "latitude": 13.08, "longitude": 80.2712, "distance_m": 41.3, "attributes": {"highway": "primary", …}}}
+```
+
+Place marker: `{"id", "name", "category", "latitude", "longitude", "distance_m", "address",
+"data_source", "source_ref"}`. Incident marker: `{"id", "incident_number", "title",
+"department": {"id", "code", "name"}, "severity", "status", "latitude", "longitude",
+"reported_at"}`.
+
+### Using it in the mobile app (react-native-maps)
+
+```tsx
+<MapView initialRegion={region}>
+  <Geojson geojson={infrastructure} strokeColor="#1565c0" fillColor="rgba(21,101,192,0.2)" />
+  {incidents.items.map((i) => (
+    <Marker key={i.id} coordinate={{ latitude: i.latitude, longitude: i.longitude }} title={i.incident_number} />
+  ))}
+</MapView>
+```
+
+Show the `attribution` string on the map when it is present (ODbL requirement), and badge
+features with `properties.simulated === true` as "Sample data".
 
 ## Run the server
 

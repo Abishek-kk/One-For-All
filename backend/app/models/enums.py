@@ -22,12 +22,25 @@ class RoleCode(StrEnum):
 
 class AssetCategory(StrEnum):
     WATER_PIPELINE = "WATER_PIPELINE"
+    # Towers, pumping stations, treatment works, valves.
+    WATER_ASSET = "WATER_ASSET"
     ROAD = "ROAD"
     ELECTRICITY_LINE = "ELECTRICITY_LINE"
     ELECTRICITY_ASSET = "ELECTRICITY_ASSET"
     WASTE_ROUTE = "WASTE_ROUTE"
     WASTE_FACILITY = "WASTE_FACILITY"
     DRAINAGE = "DRAINAGE"
+
+
+class PlaceCategory(StrEnum):
+    """Public places near which incidents and works matter (from OpenStreetMap)."""
+
+    SCHOOL = "SCHOOL"
+    COLLEGE = "COLLEGE"
+    HOSPITAL = "HOSPITAL"
+    PARK = "PARK"
+    HOTEL = "HOTEL"
+    PUBLIC_FACILITY = "PUBLIC_FACILITY"
 
 
 class DataReliability(StrEnum):
