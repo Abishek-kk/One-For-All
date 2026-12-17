@@ -1,17 +1,11 @@
 import { CircleCheckBig, House, Plus } from 'lucide-react-native';
-import { Fragment } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { AppButton, AppCard, AppText, Divider } from '@/components/ui';
-import { findCategoryLabel } from '@/constants/incidentCategories';
-import {
-  durationOptions,
-  reportTypeOptions,
-  severityAppearance,
-  severityScale,
-} from '@/constants/incidentOptions';
+import { AppButton, AppText } from '@/components/ui';
 import { theme } from '@/theme';
 import type { IncidentSubmission } from '@/types/incident';
+
+import { ReportSummary } from './ReportSummary';
 
 export interface SubmissionConfirmationProps {
   submission: IncidentSubmission;
@@ -24,19 +18,7 @@ export function SubmissionConfirmation({
   onNewReport,
   onDone,
 }: SubmissionConfirmationProps) {
-  const { reportId, report } = submission;
-  const duration = durationOptions.find((option) => option.value === report.expectedDuration);
-
-  const summary: { label: string; value: string }[] = [
-    { label: 'Type', value: reportTypeOptions[report.reportType].label },
-    { label: 'Department', value: report.department },
-    { label: 'Category', value: findCategoryLabel(report.department, report.categoryId) },
-    {
-      label: severityScale[report.reportType].fieldLabel,
-      value: severityAppearance[report.severity].label,
-    },
-    ...(duration ? [{ label: 'Expected Duration', value: duration.label }] : []),
-  ];
+  const { reportId, report, evidence } = submission;
 
   return (
     <View style={styles.container}>
@@ -65,29 +47,15 @@ export function SubmissionConfirmation({
         </AppText>
       </View>
 
-      <AppCard padding="none">
-        <View style={styles.summaryTitle}>
-          <AppText variant="bodyStrong" numberOfLines={2}>
-            {report.title}
-          </AppText>
-        </View>
-        {summary.map((row) => (
-          <Fragment key={row.label}>
-            <Divider style={styles.divider} />
-            <View style={styles.row}>
-              <AppText variant="label" color="textMuted">
-                {row.label}
-              </AppText>
-              <AppText variant="label" style={styles.rowValue}>
-                {row.value}
-              </AppText>
-            </View>
-          </Fragment>
-        ))}
-      </AppCard>
+      <ReportSummary
+        report={report}
+        photoUris={evidence.imageUrls}
+        location={evidence}
+        workerId={evidence.workerId}
+      />
 
       <AppText variant="caption" color="textMuted" align="center">
-        Preview build: this report was not sent to a server.
+        Preview build: this report and its photos were not sent to a server.
       </AppText>
 
       <View style={styles.actions}>
@@ -126,23 +94,6 @@ const styles = StyleSheet.create({
   },
   referenceId: {
     letterSpacing: 1,
-  },
-  summaryTitle: {
-    padding: theme.spacing.lg,
-  },
-  divider: {
-    marginHorizontal: theme.spacing.lg,
-  },
-  row: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: theme.spacing.lg,
-    paddingHorizontal: theme.spacing.lg,
-    paddingVertical: theme.spacing.md,
-  },
-  rowValue: {
-    flex: 1,
-    textAlign: 'right',
   },
   actions: {
     gap: theme.spacing.md,

@@ -2,6 +2,10 @@ export { CategorySelector, type CategorySelectorProps } from './CategorySelector
 export { DepartmentSelector, type DepartmentSelectorProps } from './DepartmentSelector';
 export { DurationSelector, type DurationSelectorProps } from './DurationSelector';
 export { IncidentDetailsForm, type IncidentDetailsFormProps } from './IncidentDetailsForm';
+export { ReportDetailsStep, type ReportDetailsStepProps } from './ReportDetailsStep';
+export { ReportReview, type ReportReviewProps } from './ReportReview';
+export { ReportSummary, type ReportSummaryProps } from './ReportSummary';
 export { ReportTypeSelector, type ReportTypeSelectorProps } from './ReportTypeSelector';
 export { SeveritySelector, type SeveritySelectorProps } from './SeveritySelector';
+export { StepIndicator, type StepIndicatorProps } from './StepIndicator';
 export { SubmissionConfirmation, type SubmissionConfirmationProps } from './SubmissionConfirmation';

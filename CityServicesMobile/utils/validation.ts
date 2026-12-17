@@ -61,3 +61,34 @@ export function validateIncidentReport(draft: IncidentReportDraft): IncidentVali
 }
 
 export const hasErrors = (errors: object): boolean => Object.keys(errors).length > 0;
+
+export type EvidenceField = 'photos' | 'location';
+export type EvidenceFieldErrors = Partial<Record<EvidenceField, string>>;
+
+interface EvidenceInput {
+  reportType: IncidentReportDraft['reportType'];
+  photoCount: number;
+  hasLocation: boolean;
+  locationVerified: boolean;
+}
+
+/** Unexpected incidents need photo evidence; planned work may omit photos. Both need a verified location. */
+export function validateEvidence({
+  reportType,
+  photoCount,
+  hasLocation,
+  locationVerified,
+}: EvidenceInput): EvidenceFieldErrors {
+  const errors: EvidenceFieldErrors = {};
+
+  if (reportType === 'incident' && photoCount === 0) {
+    errors.photos = 'Add at least one photo of the incident.';
+  }
+  if (!hasLocation) {
+    errors.location = 'Capture your current location.';
+  } else if (!locationVerified) {
+    errors.location = 'Confirm that the location on the map is correct.';
+  }
+
+  return errors;
+}

@@ -1,4 +1,5 @@
 import type { Department } from './department';
+import type { EvidenceRecord } from './evidence';
 
 export type ReportType = 'planned' | 'incident';
 
@@ -41,6 +42,8 @@ export type IncidentFieldErrors = Partial<Record<IncidentField, string>>;
 export interface IncidentSubmission {
   reportId: string;
   report: IncidentReport;
+  /** Photos and GPS location associated with this report. */
+  evidence: EvidenceRecord;
 }
 
 export type SubmitIncidentResult =

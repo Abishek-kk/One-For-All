@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 
 import { submitIncidentReport } from '@/services/incidentService';
 import type { Department } from '@/types/department';
+import type { ReportEvidence } from '@/types/evidence';
 import type {
   DurationOption,
   IncidentField,
@@ -106,7 +107,16 @@ export function useIncidentReportForm() {
     setSubmission(null);
   };
 
-  const submit = async (): Promise<SubmitOutcome> => {
+  /** Validate the details step only. Shows field errors and returns them. */
+  const validateDetails = (): IncidentFieldErrors => {
+    const validation = validateIncidentReport(draft);
+    const nextErrors = validation.ok ? {} : validation.errors;
+    setErrors(nextErrors);
+    setFormError(null);
+    return nextErrors;
+  };
+
+  const submit = async (evidence: ReportEvidence, workerId: string): Promise<SubmitOutcome> => {
     if (inFlight.current) return { status: 'ignored' };
 
     const validation = validateIncidentReport(draft);
@@ -119,7 +129,7 @@ export function useIncidentReportForm() {
     setSubmitting(true);
     setFormError(null);
     try {
-      const result = await submitIncidentReport(validation.report);
+      const result = await submitIncidentReport(validation.report, evidence, workerId);
       if (!result.ok) {
         setFormError(result.message);
         return { status: 'failed' };
@@ -161,6 +171,7 @@ export function useIncidentReportForm() {
     toggleExpectedDuration,
     reset,
     startNewReport,
+    validateDetails,
     submit,
   };
 }

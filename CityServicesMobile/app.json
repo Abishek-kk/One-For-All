@@ -35,6 +35,20 @@
           "resizeMode": "contain",
           "backgroundColor": "#FFFFFF"
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "City Services Coordination uses your photo library so you can attach existing photos to incident and work reports.",
+          "cameraPermission": "City Services Coordination uses the camera to photograph incidents and work sites for your reports.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "City Services Coordination uses your location to record where an incident or work report was made."
+        }
       ]
     ],
     "experiments": {
