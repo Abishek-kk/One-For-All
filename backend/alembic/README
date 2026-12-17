@@ -1,0 +1,5 @@
+Alembic migrations for the Urban ATC backend.
+
+The environment reads DATABASE_URL from app settings. No migrations exist yet:
+the first one is created in the database phase with
+`alembic revision --autogenerate -m "..."`.

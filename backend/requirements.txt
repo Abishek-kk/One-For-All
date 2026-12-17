@@ -1,0 +1,22 @@
+# Urban ATC backend dependencies. Python 3.12 or newer.
+
+# --- Web framework and server
+fastapi==0.168.1
+uvicorn[standard]==0.58.0
+
+# --- Validation and configuration
+pydantic==2.14.4
+pydantic-settings==2.16.4
+python-dotenv==1.2.4
+
+# --- Database foundation (not connected in Phase 01)
+SQLAlchemy==2.1.10
+alembic==1.20.1
+
+# --- Firebase foundation (not initialised in Phase 01)
+firebase-admin==7.8.0
+
+# --- Testing and code quality
+pytest==9.2.0
+httpx==0.28.1
+ruff==0.17.7
