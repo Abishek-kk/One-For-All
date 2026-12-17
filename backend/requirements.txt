@@ -13,6 +13,9 @@ python-dotenv==1.2.4
 SQLAlchemy==2.1.10
 psycopg[binary]==3.3.10
 alembic==1.20.1
+# PostGIS column types for SQLAlchemy, and GeoJSON <-> geometry conversion
+GeoAlchemy2==0.21.0
+shapely==2.2.0
 
 # --- Firebase foundation (not initialised in Phase 01)
 firebase-admin==7.8.0

@@ -1,12 +1,12 @@
-"""Tests against a real PostgreSQL 16 + PostGIS 3.4 server (see tests/integration/conftest.py)."""
+"""PostgreSQL 16 + PostGIS 3.4 server checks (see tests/integration/conftest.py)."""
 
 import pytest
-from alembic.config import Config
 from alembic.script import ScriptDirectory
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
 from app.db.session import Database
+from tests.integration.conftest import alembic_config
 
 pytestmark = pytest.mark.integration
 
@@ -29,7 +29,7 @@ def test_postgis_extension_is_enabled(database: Database) -> None:
             text("SELECT extversion FROM pg_extension WHERE extname = 'postgis'")
         ).scalar_one_or_none()
 
-    assert installed is not None, "PostGIS is not enabled; run `alembic upgrade head`"
+    assert installed is not None
 
 
 def test_postgis_version_is_3_4(database: Database) -> None:
@@ -56,22 +56,16 @@ def test_postgis_functions_work(database: Database) -> None:
 
 
 def test_migrations_are_at_head(database: Database) -> None:
-    head = ScriptDirectory.from_config(Config("alembic.ini")).get_current_head()
+    head = ScriptDirectory.from_config(alembic_config()).get_current_head()
     with database.engine.connect() as connection:
         current = connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
 
-    assert current == head, "run `alembic upgrade head`"
+    assert current == head
 
 
-def test_no_business_tables_exist(database: Database) -> None:
+def test_connections_use_utc(database: Database) -> None:
     with database.engine.connect() as connection:
-        tables = set(
-            connection.execute(
-                text("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")
-            ).scalars()
-        )
-
-    assert tables <= {"alembic_version", "spatial_ref_sys"}, tables
+        assert connection.execute(text("SHOW timezone")).scalar_one() == "UTC"
 
 
 def test_readiness_reports_ready(db_client: TestClient) -> None:

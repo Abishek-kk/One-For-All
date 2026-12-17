@@ -39,6 +39,8 @@ class Database:
             connect_args={
                 "connect_timeout": settings.DATABASE_CONNECT_TIMEOUT,
                 "application_name": "urban-atc-api",
+                # Timestamps are stored as timestamptz; read them back in UTC.
+                "options": "-c timezone=UTC",
             },
         )
         session_factory = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)

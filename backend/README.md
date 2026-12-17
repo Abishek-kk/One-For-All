@@ -4,9 +4,10 @@ Backend API for **Urban ATC — Adaptive Urban Coordination Controller**, which 
 work across four city departments: Water Management, Roads & Traffic, Electricity and Waste
 Management. The mobile technician app lives in [`../CityServicesMobile`](../CityServicesMobile).
 
-> **Status: Phase 02.** The API skeleton (configuration, logging, error handling, health checks)
-> is connected to PostgreSQL 16 with PostGIS 3.4. There are no business tables, authentication or
-> feature APIs yet; those arrive in later phases.
+> **Status: Phase 03.** The API skeleton (configuration, logging, error handling, health checks)
+> runs on PostgreSQL 16 with PostGIS 3.4, and the full data model (14 tables) exists as SQLAlchemy
+> models, Alembic migrations and Pydantic schemas. Authentication and feature APIs arrive in later
+> phases.
 
 ## Technology stack
 
@@ -16,6 +17,7 @@ Management. The mobile technician app lives in [`../CityServicesMobile`](../City
 | Web framework       | FastAPI, served by Uvicorn                                    |
 | Validation & config | Pydantic v2, pydantic-settings, python-dotenv                 |
 | Database            | PostgreSQL 16 + PostGIS 3.4 (Docker), SQLAlchemy 2.x (sync), Psycopg 3 |
+| Spatial             | GeoAlchemy2 (PostGIS column types), Shapely (GeoJSON conversion) |
 | Migrations          | Alembic                                                       |
 | Firebase foundation | Firebase Admin SDK (installed, not initialised)               |
 | Quality             | Pytest, HTTPX (test client), Ruff (lint and format)           |
@@ -37,7 +39,7 @@ services/     Business logic and decisions.
 repositories/ Data access. Services never query the database directly.
    │
    ▼
-models/       SQLAlchemy models (database tables). None yet.
+models/       SQLAlchemy models (database tables). See "Data model" below.
 
 core/         Cross-cutting: settings, logging, exception handling.
 db/           Engine, connection pool, sessions, declarative base.
@@ -73,18 +75,29 @@ backend/
 │   ├── db/
 │   │   ├── base.py              SQLAlchemy declarative base
 │   │   └── session.py           Engine, pool, session factory, get_db dependency
-│   ├── schemas/common.py        Root, health, readiness and error response models
+│   ├── models/
+│   │   ├── enums.py             Status, category and type enumerations
+│   │   ├── types.py             UUID keys, UTC timestamps, enum and geometry column helpers
+│   │   └── department.py, user.py, asset.py, incident.py, planned_work.py,
+│   │       verification.py, action_plan.py, task.py, evidence.py, audit.py, notification.py
+│   ├── schemas/
+│   │   ├── common.py            Root, health, readiness and error responses
+│   │   ├── geo.py               GeoJSON geometry schemas
+│   │   └── organization.py, asset.py, incident.py, coordination.py, records.py
+│   │                            Create / Update / Response schemas per model
 │   ├── services/system_service.py
-│   ├── models/                  Business models (from Phase 03)
 │   ├── repositories/
-│   └── utils/
+│   └── utils/geo.py             GeoJSON <-> PostGIS conversion
 ├── alembic/
 │   ├── env.py                   Reads DATABASE_URL from settings
-│   └── versions/                20261217_0001_enable_postgis.py
+│   └── versions/                0001 enable PostGIS, 0002 schema, 0003 seed departments/roles
 ├── tests/
 │   ├── test_health.py           No database needed
 │   ├── test_database.py         No database needed
-│   └── integration/             Needs PostgreSQL + PostGIS (skipped when unavailable)
+│   ├── test_models.py           No database needed: model structure
+│   ├── test_schemas.py          No database needed: validation and serialization
+│   ├── test_migrations.py       No database needed: migrations rendered offline vs models
+│   └── integration/             Needs PostgreSQL + PostGIS (reported NOT EXECUTED without it)
 ├── docker-compose.yml           PostgreSQL 16 + PostGIS 3.4
 ├── .env.example
 ├── alembic.ini
@@ -250,7 +263,24 @@ alembic current          # show the applied revision
 alembic history          # list all migrations
 ```
 
-The first migration enables the PostGIS extension. It creates no tables.
+| Revision        | What it does                                                         |
+| --------------- | -------------------------------------------------------------------- |
+| `20261217_0001` | Enables the PostGIS extension                                        |
+| `20261217_0002` | Creates the 14 tables, their constraints and indexes (see below)     |
+| `20261217_0003` | Seeds the four departments and three roles (reference data)          |
+
+Check the tables after migrating:
+
+```bash
+docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "\dt"'
+```
+
+When models change, generate a migration and **review it before applying**; autogenerate does
+not create sequences, triggers or data:
+
+```bash
+alembic revision --autogenerate -m "describe the change"
+```
 
 ### Verify PostGIS
 
@@ -314,6 +344,65 @@ def example(session: DbSession) -> dict[str, int]:
 If the database is unreachable during a request, the API answers `503 database_unavailable`
 without exposing connection details.
 
+## Data model
+
+### Conventions
+
+- **Keys:** UUID primary keys (`gen_random_uuid()`), except `audit_logs` (sequential BIGINT, so
+  entries sort in the order they were written).
+- **Time:** every timestamp is `timestamptz`; the API's database sessions use the UTC timezone.
+- **Geography:** PostGIS geometry in **EPSG:4326** (longitude/latitude, as phone GPS and GeoJSON
+  use). Measure metres by casting to geography: `ST_DWithin(a::geography, b::geography, 100)`.
+  `location` columns are Points; `geometry` columns accept Point, LineString, Polygon and their
+  Multi* forms. Every geometry column has a GiST index.
+- **API geometry:** GeoJSON, positions as `[longitude, latitude]` (`app/schemas/geo.py`).
+- **Enumerations:** stored as `VARCHAR` with a `CHECK` constraint (not native enum types), so new
+  values only need a constraint change in a migration.
+- **Reference numbers:** `INC-000001`, `PW-000001`, `AP-000001` come from database sequences, so
+  concurrent submissions never collide.
+- **Deletes:** every foreign key is `ON DELETE RESTRICT`. Records are closed, cancelled or
+  deactivated (`is_active`), never deleted, so history stays attributable.
+- **Nothing is trusted by default:** incidents start `REPORTED`, verifications `PENDING`, asset
+  records `UNVERIFIED` with reliability `UNKNOWN`, and action plans `PENDING_APPROVAL`. The
+  database refuses an approved plan without `approved_by`/`approved_at`, and a verification
+  decision without a verifier.
+- **Audit log:** append-only. A trigger rejects `UPDATE`, `DELETE` and `TRUNCATE` on `audit_logs`.
+
+### Tables
+
+| Table                    | Holds                                                              |
+| ------------------------ | ------------------------------------------------------------------ |
+| `departments`            | The four departments (seeded)                                      |
+| `roles`                  | FIELD_WORKER, DEPARTMENT_ADMIN, CENTRAL_ADMIN (seeded)             |
+| `users`                  | Staff: employee ID, contact details, department, role. No passwords |
+| `infrastructure_assets`  | Mapped assets with geometry, source, reliability, verification     |
+| `incidents`              | Unexpected problems: severity, priority, status, GPS point, area   |
+| `planned_works`          | Planned maintenance with a time window and coordination needs      |
+| `verifications`          | Requests to confirm a record on site, and their outcome            |
+| `action_plans`           | Coordinated responses to one incident or one planned work          |
+| `approvals`              | Human reviews of action plans                                      |
+| `tasks`                  | Work assigned to one field worker                                  |
+| `task_progress_updates`  | A task's timeline: progress, obstacles, requests for help          |
+| `evidence`               | Photo/file references and metadata (files live in object storage)  |
+| `audit_logs`             | Append-only history of operational changes                         |
+| `notifications`          | Messages to users, optionally linked to a record                   |
+
+### Relationships
+
+```
+departments 1─* users, infrastructure_assets, incidents, planned_works, tasks, verifications
+roles       1─* users
+users       1─* incidents (reported_by), planned_works (submitted_by), tasks (assigned_to),
+                notifications (recipient_id), evidence (uploaded_by), audit_logs (actor_id),
+                approvals (reviewed_by), task_progress_updates (author_id)
+incidents     1─* action_plans, evidence
+planned_works 1─* action_plans, evidence
+action_plans  1─* tasks, approvals          (each plan: exactly one incident OR planned work)
+tasks         1─* task_progress_updates, evidence
+verifications 1─* evidence                  (each evidence row: exactly one parent record)
+verifications ─> any record via (reference_type, reference_id)   (checked by services)
+```
+
 ## Run the server
 
 ```bash
@@ -345,13 +434,17 @@ ruff check .
 ruff format --check .
 ```
 
-Tests in `tests/integration/` need the database. They read `DATABASE_URL` from `.env` (or
-`TEST_DATABASE_URL`, if set) and are **skipped** when it is missing or unreachable, so `pytest`
-passes on machines without Docker. To run only them, and fail instead of skipping:
+Tests in `tests/integration/` need PostgreSQL + PostGIS. They connect to the server in
+`DATABASE_URL` (or `TEST_DATABASE_URL`, if set), create a throwaway database named
+`<database>_pytest`, run the real migrations into it, and drop it afterwards; your development
+data is never touched. The database user needs the `CREATEDB` privilege (the Docker Compose user
+has it).
+
+Without a reachable server they are skipped and listed as **NOT EXECUTED** in the summary, so
+`pytest` still runs on machines without Docker. To run only them, and fail instead of skipping:
 
 ```bash
 docker compose up -d
-alembic upgrade head
 pytest -v -m integration --require-db
 ```
 

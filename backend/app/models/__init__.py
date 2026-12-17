@@ -1,5 +1,32 @@
-"""SQLAlchemy models. Import every model module here so Alembic autogenerate can see it."""
+"""SQLAlchemy models. Every model module is imported here so Alembic autogenerate sees it."""
 
 from app.db.base import Base
+from app.models.action_plan import ActionPlan, Approval
+from app.models.asset import InfrastructureAsset
+from app.models.audit import AuditLog
+from app.models.department import Department
+from app.models.evidence import Evidence
+from app.models.incident import Incident
+from app.models.notification import Notification
+from app.models.planned_work import PlannedWork
+from app.models.task import Task, TaskProgressUpdate
+from app.models.user import Role, User
+from app.models.verification import Verification
 
-__all__ = ["Base"]
+__all__ = [
+    "ActionPlan",
+    "Approval",
+    "AuditLog",
+    "Base",
+    "Department",
+    "Evidence",
+    "Incident",
+    "InfrastructureAsset",
+    "Notification",
+    "PlannedWork",
+    "Role",
+    "Task",
+    "TaskProgressUpdate",
+    "User",
+    "Verification",
+]
