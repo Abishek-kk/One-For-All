@@ -3,6 +3,7 @@
 from fastapi import APIRouter
 
 from app.api.v1.endpoints import (
+    action_plans,
     auth,
     decision_agent,
     gis,
@@ -27,3 +28,4 @@ api_router.include_router(urban_state.router)
 api_router.include_router(urban_state.graph_router)
 api_router.include_router(intelligence.router)
 api_router.include_router(decision_agent.router)
+api_router.include_router(action_plans.router)

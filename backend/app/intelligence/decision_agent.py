@@ -36,6 +36,12 @@ replace the incident intelligence of Phases 09-10; it builds on it:
                     decision, which carries its summary. Proximity never counts as a
                     connection; no AI is involved.
 
+    action plan -> this agent's decision (new run or stored) + the incident's current priority
+                    (override > prioritisation > risk level) -> plan_rules: ordered dependency
+                    stages, policy response targets or the work's recorded window, alternatives,
+                    risks, validation -> stored ActionPlan PENDING_APPROVAL with every version
+                    kept. Never approved or executed by the agent.
+
 The agent recommends; it never executes anything. Every decision starts PENDING review and is
 marked execution_status NOT_EXECUTED. Gemini only interprets report text (existing step) and
 explains the finished decision; it cannot add actions, impacts or facts.
@@ -77,6 +83,7 @@ from app.intelligence.decision_explainer import DecisionExplainer
 from app.intelligence.gemini import IncidentInterpreter
 from app.intelligence.priority_rules import PriorityConfig
 from app.models import (
+    ActionPlan,
     AgentDecision,
     AuditLog,
     Department,
@@ -398,6 +405,36 @@ class UrbanATCDecisionAgent:
         Reuses the stored analyses and decisions; runs no analysis and calls no AI."""
         return prioritisation.prioritise(
             session, user, filters, config=self.priority_config, now=now
+        )
+
+    # ---------------------------------------------------------------- action plans
+
+    def generate_action_plan(
+        self,
+        session: Session,
+        user: AuthenticatedUser,
+        *,
+        incident_id: uuid.UUID | None = None,
+        planned_work_id: uuid.UUID | None = None,
+        decision_id: uuid.UUID | None = None,
+        dependencies: Sequence[Dependency],
+        now: datetime | None = None,
+    ) -> ActionPlan:
+        """One coordinated action plan for an incident or planned work: this agent's decision
+        (a new run, or the stored `decision_id`) plus the incident's current priority, turned
+        into ordered, scheduled, validated department actions (plan_rules). Stored
+        PENDING_APPROVAL with its version history; never approved or executed here."""
+        from app.services import action_plan_service  # imports this module
+
+        return action_plan_service.generate(
+            session,
+            user,
+            self,
+            incident_id=incident_id,
+            planned_work_id=planned_work_id,
+            decision_id=decision_id,
+            dependencies=dependencies,
+            now=now,
         )
 
     # ------------------------------------------------------- escalation and explanation

@@ -1,7 +1,7 @@
 """SQLAlchemy models. Every model module is imported here so Alembic autogenerate sees it."""
 
 from app.db.base import Base
-from app.models.action_plan import ActionPlan, Approval
+from app.models.action_plan import ActionPlan, ActionPlanVersion, Approval
 from app.models.agent_decision import AgentDecision
 from app.models.asset import InfrastructureAsset
 from app.models.audit import AuditLog
@@ -22,6 +22,7 @@ from app.models.work_conflict import PlannedWorkConflict, WorkConflictEvent
 
 __all__ = [
     "ActionPlan",
+    "ActionPlanVersion",
     "AgentDecision",
     "Approval",
     "AuditLog",

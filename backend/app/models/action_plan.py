@@ -1,24 +1,28 @@
 import uuid
 from datetime import datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     Sequence,
     String,
     Text,
+    UniqueConstraint,
     text,
 )
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
-from app.models.enums import ActionPlanStatus, ApprovalDecision
+from app.models.enums import ActionPlanStatus, ApprovalDecision, PlanChangeType, PriorityLevel
 from app.models.types import enum_column, utc_now_column, uuid_pk
 
 if TYPE_CHECKING:
+    from app.models.agent_decision import AgentDecision
     from app.models.incident import Incident
     from app.models.planned_work import PlannedWork
     from app.models.task import Task
@@ -48,6 +52,12 @@ class ActionPlan(Base):
             name="approved_by_a_person",
         ),
         CheckConstraint("version >= 1", name="version_positive"),
+        # Plans a department takes part in.
+        Index(
+            "ix_action_plans_participating_departments",
+            "participating_departments",
+            postgresql_using="gin",
+        ),
     )
 
     id: Mapped[uuid.UUID] = uuid_pk()
@@ -76,12 +86,40 @@ class ActionPlan(Base):
         ForeignKey("users.id", ondelete="RESTRICT")
     )
     approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # The central agent decision the plan was built from (latest version).
+    source_decision_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("agent_decisions.id", ondelete="RESTRICT"), index=True
+    )
+    # Who asked the central agent for the plan; null when Urban ATC generated it itself.
+    created_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), index=True
+    )
+    # Recommended priority of the current version (see plan_content.recommended_priority).
+    priority_level: Mapped[PriorityLevel | None] = mapped_column(
+        enum_column(PriorityLevel, "plan_priority_level")
+    )
+    # Department codes with a part in the current version; drives department visibility.
+    participating_departments: Mapped[list[str]] = mapped_column(
+        ARRAY(String(40)), server_default=text("'{}'"), default=list
+    )
+    # The current validated plan (schemas.action_plan.PlanDocument). Every version, including
+    # the original AI-generated one, is kept in action_plan_versions.
+    plan_content: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, server_default=text("'{}'::jsonb"), default=dict
+    )
+    # Whose data the plan was built from: CITY or DEPARTMENT:<uuid> (as agent decisions).
+    visibility: Mapped[str] = mapped_column(String(60), server_default=text("'CITY'"))
     generated_at: Mapped[datetime] = utc_now_column()
     updated_at: Mapped[datetime] = utc_now_column(onupdate=True)
 
     incident: Mapped["Incident | None"] = relationship(back_populates="action_plans")
     planned_work: Mapped["PlannedWork | None"] = relationship(back_populates="action_plans")
-    approver: Mapped["User | None"] = relationship()
+    approver: Mapped["User | None"] = relationship(foreign_keys=[approved_by])
+    creator: Mapped["User | None"] = relationship(foreign_keys=[created_by])
+    source_decision: Mapped["AgentDecision | None"] = relationship()
+    versions: Mapped[list["ActionPlanVersion"]] = relationship(
+        back_populates="action_plan", passive_deletes="all", order_by="ActionPlanVersion.version"
+    )
     approvals: Mapped[list["Approval"]] = relationship(
         back_populates="action_plan", passive_deletes="all", order_by="Approval.created_at"
     )
@@ -136,3 +174,47 @@ class Approval(Base):
 
     def __repr__(self) -> str:
         return f"Approval(action_plan_id={self.action_plan_id!s}, decision={self.decision!s})"
+
+
+class ActionPlanVersion(Base):
+    """One version of an action plan, kept forever: the original AI-generated plan, every
+    regeneration, every administrator modification and every adaptive revision. Rows are
+    added, never edited."""
+
+    __tablename__ = "action_plan_versions"
+    __table_args__ = (
+        UniqueConstraint(
+            "action_plan_id", "version", name="uq_action_plan_versions_action_plan_id_version"
+        ),
+        CheckConstraint("version >= 1", name="version_positive"),
+        CheckConstraint(
+            "change_type IN ('GENERATED', 'REGENERATED') OR length(trim(coalesce(reason, ''))) > 0",
+            name="human_change_has_reason",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    action_plan_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("action_plans.id", ondelete="RESTRICT")
+    )
+    version: Mapped[int] = mapped_column(Integer)
+    change_type: Mapped[PlanChangeType] = mapped_column(
+        enum_column(PlanChangeType, "plan_change_type")
+    )
+    # The full validated plan of this version.
+    content: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    source_decision_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("agent_decisions.id", ondelete="RESTRICT"), index=True
+    )
+    # Null when Urban ATC made the version itself.
+    created_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), index=True
+    )
+    reason: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = utc_now_column()
+
+    action_plan: Mapped["ActionPlan"] = relationship(back_populates="versions")
+    author: Mapped["User | None"] = relationship()
+
+    def __repr__(self) -> str:
+        return f"ActionPlanVersion(plan={self.action_plan_id!s}, version={self.version})"

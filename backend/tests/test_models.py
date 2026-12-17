@@ -18,6 +18,7 @@ EXPECTED_TABLES = {
     "planned_works",
     "verifications",
     "action_plans",
+    "action_plan_versions",
     "approvals",
     "tasks",
     "task_progress_updates",

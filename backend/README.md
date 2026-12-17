@@ -1472,6 +1472,56 @@ conflict, department administrators those between their own department's works (
 a run reports how many it found that you cannot see). Other departments' non-public assets are
 withheld from department readers' grounds. Migration 0012 adds the two tables.
 
+## Coordinated action plans
+
+The central agent turns its decision for an incident or planned work into **one coordinated
+plan** for human approval (`app/intelligence/plan_rules.py`, `app/services/action_plan_service.py`,
+migration `0013`).
+
+```
+incident / planned work -> UrbanATCDecisionAgent decision (new run, or a stored decision_id)
+                        +  current priority: admin override > newest prioritisation > risk level
+                        -> plan_rules: dependency-ordered actions (stages run in parallel),
+                           schedules, alternatives (conflict options), risks, evidence,
+                           missing information, validation
+                        -> action_plans (PENDING_APPROVAL) + action_plan_versions (every version)
+                           + a PENDING approvals row + audit + PLAN_APPROVAL_REQUIRED notifications
+```
+
+| Endpoint | Who | What |
+| --- | --- | --- |
+| `POST /api/v1/action-plans/generate` | Department / central admin | `{incident_id}` or `{planned_work_id}`, optional `decision_id`. 201 with the plan |
+| `GET /api/v1/action-plans` | Admins | Filters: `status` (repeatable), `department`, `incident_id`, `planned_work_id`, `priority_level`; `limit`, `offset` |
+| `GET /api/v1/action-plans/{plan_id}` | Admins | The current version |
+| `GET /api/v1/action-plans/{plan_id}/history` | Admins | Every version (1 = original AI-generated) and approval requests |
+
+Rules the plan follows:
+
+* **Nothing is approved or executed.** Plans start `PENDING_APPROVAL`; the incident or work is
+  not changed. Regenerating a plan that still awaits approval adds a version to it. A plan
+  that is `APPROVED` or `UNDER_EXECUTION` is never regenerated (409 `plan_already_approved`):
+  changes to it go through adaptive replanning and a new approval.
+* **Only the departments the analysis supports take part** (the decision's involved
+  departments, plus any department an administrator later gives an action to).
+* **Schedules never assume resources.** Incident plans get a policy response target by
+  priority (`RESPONSE_TARGET_HOURS`: CRITICAL 1 h, HIGH 4 h, MEDIUM 24 h, LOW 72 h) measured
+  from generation; planned-work plans use the work's recorded window. Resource availability is
+  always `UNKNOWN` and listed under missing information.
+* **Priority says where it came from**: `OVERRIDE`, `PRIORITISATION` (rank, score, run) or
+  `DECISION_RISK` (not ranked yet: a validation warning asks for a prioritisation run).
+* **AI text is labelled**: `generation.ai_summary` and risks with `source: "AI"` come from
+  Gemini's explanation of the decision; Gemini cannot add, remove or reorder actions.
+* **Validation**: unknown, self or circular dependencies, duplicate action IDs, actions for a
+  department not taking part, empty descriptions and impossible windows are errors (not
+  stored). Warnings (emergency without an IMMEDIATE action, past start, unverified or
+  simulated data, actions needing on-site verification) are stored with the plan.
+
+Visibility: central administrators see every plan; a department administrator sees the plans
+their department takes part in; field workers see none (they receive tasks).
+
+Not yet implemented: approve / reject / modify (next phase), tasks from approved plans,
+replanning. The mobile app's plan, task and notification screens still use its local mock API.
+
 ## Run the server
 
 ```bash
