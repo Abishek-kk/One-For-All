@@ -9,12 +9,18 @@ incident, or approves or rejects planned work.
 Prioritisation ranks every open incident in scope together with a transparent, configurable
 weighted score (a relative ordering score, not a probability). Runs are stored as snapshots and
 read back within the caller's visibility.
+
+Emergency escalation: deterministic rules, human safety first, flag incidents for immediate
+administrator attention (stored, audited, notified); administrators acknowledge them. Each
+incident's priority can be explained (factors, rules, data issues, optional AI explanation of
+that evidence) and overridden by an administrator with a mandatory reason; every change is kept
+in its priority history.
 """
 
 import uuid
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Query, Request, status
+from fastapi import APIRouter, Body, Depends, Query, Request, status
 
 from app.api.deps import INVALID_FILTERS, incident_filters
 from app.api.v1.endpoints.auth import AUTH_RESPONSES
@@ -22,12 +28,38 @@ from app.api.v1.endpoints.urban_state import Dependencies
 from app.auth.dependencies import require_permissions
 from app.core.security import AuthenticatedUser, Permission
 from app.db.session import DbSession
-from app.intelligence import decision_agent, prioritisation, priority_rules
+from app.intelligence import (
+    decision_agent,
+    escalation,
+    escalation_rules,
+    prioritisation,
+    priority_rules,
+)
 from app.intelligence.decision_agent import UrbanATCDecisionAgent
-from app.models import AgentDecision, IncidentPriority, PriorityRun
-from app.models.enums import IncidentLifecycle, PriorityLevel
+from app.models import (
+    AgentDecision,
+    EscalationEvent,
+    IncidentPriority,
+    PriorityChange,
+    PriorityOverride,
+    PriorityRun,
+)
+from app.models.enums import EscalationLevel, EscalationStatus, IncidentLifecycle, PriorityLevel
 from app.schemas.common import ErrorResponse
 from app.schemas.decision_agent import DecisionHistory, DecisionResponse, DecisionSummary
+from app.schemas.escalation import (
+    CurrentPriorityOut,
+    EmergencyItem,
+    EmergencyList,
+    EscalationAcknowledgeRequest,
+    EscalationOut,
+    PriorityChangeOut,
+    PriorityExplanationOut,
+    PriorityHistoryOut,
+    PriorityOverrideClearRequest,
+    PriorityOverrideOut,
+    PriorityOverrideRequest,
+)
 from app.schemas.multi_incident import MultiIncidentList
 from app.schemas.prioritisation import (
     IncidentPriorityOut,
@@ -65,7 +97,8 @@ OpenIncidentFilters = Annotated[
 ]
 ItemLimit = Annotated[int, Query(ge=1, le=200)]
 LevelFilter = Annotated[
-    list[PriorityLevel] | None, Query(alias="level", description="Only these priority levels")
+    list[PriorityLevel] | None,
+    Query(alias="level", description="Only these effective priority levels"),
 ]
 AssessmentFilter = Annotated[
     bool | None, Query(description="Only entries that need (true) or do not need assessment")
@@ -342,4 +375,254 @@ def planned_work_decisions(
     )
     return DecisionHistory(
         items=[to_summary(r) for r in rows], total=total, limit=limit, offset=offset
+    )
+
+
+# ------------------------------------------------------- escalation, overrides, explanations
+
+CONFLICT = {status.HTTP_409_CONFLICT: {"model": ErrorResponse, "description": "Conflict"}}
+FORBIDDEN_OWN = {
+    status.HTTP_403_FORBIDDEN: {
+        "model": ErrorResponse,
+        "description": "Not an administrator of the incident's department, your own submission "
+        "(`own_submission`), or a central administrator's override (`central_override`)",
+    }
+}
+EMERGENCY_NOTES = [
+    escalation_rules.NOTE,
+    "An escalation stays OPEN until an administrator acknowledges it, even if later evidence "
+    "lowers the priority. Overrides never close an escalation.",
+    "Unverified reports and missing analyses never suppress an escalation; unverified or "
+    "simulated data never causes one on its own.",
+]
+
+
+def escalation_response(row: EscalationEvent, user: AuthenticatedUser) -> EscalationOut:
+    return EscalationOut.model_validate(escalation.escalation_out(row, user))
+
+
+def override_response(row: PriorityOverride) -> PriorityOverrideOut:
+    return PriorityOverrideOut(
+        override_id=row.id,
+        incident_id=row.incident_id,
+        priority_level=row.priority_level,
+        reason=row.reason,
+        overridden_by=row.overridden_by,
+        overridden_by_role=row.overridden_by_role,
+        computed_level=row.computed_level,
+        incident_priority_id=row.incident_priority_id,
+        created_at=row.created_at,
+        active=row.cleared_at is None,
+        cleared_at=row.cleared_at,
+        cleared_by=row.cleared_by,
+        clear_reason=row.clear_reason,
+    )
+
+
+def change_response(row: PriorityChange) -> PriorityChangeOut:
+    return PriorityChangeOut(
+        change_id=row.id,
+        change_type=row.change_type,
+        from_level=row.from_level,
+        to_level=row.to_level,
+        previous_score=row.previous_score,
+        score=row.score,
+        reason=row.reason,
+        detail=row.detail,
+        incident_priority_id=row.incident_priority_id,
+        override_id=row.override_id,
+        changed_by=row.changed_by,
+        visibility=row.visibility,
+        created_at=row.created_at,
+    )
+
+
+@router.get(
+    "/emergencies",
+    summary="Escalated incidents needing immediate administrator attention",
+    description="Incidents in your scope that met a deterministic escalation rule (no AI "
+    "decides this), EMERGENCY (a risk to human safety) first, then the longest waiting. By "
+    "default only OPEN (unacknowledged) escalations. Escalations are recorded when incidents "
+    "are prioritised and right after an incident's automatic analysis; each notifies the "
+    "central administrators and the department's administrators.",
+)
+def emergencies(
+    user: Reviewer,
+    session: DbSession,
+    statuses: Annotated[
+        list[EscalationStatus] | None,
+        Query(alias="status", description="Default: OPEN"),
+    ] = None,
+    level: Annotated[
+        list[EscalationLevel] | None, Query(description="Only these escalation levels")
+    ] = None,
+    limit: Limit = 50,
+    offset: Offset = 0,
+) -> EmergencyList:
+    rows, total, counts = escalation.emergencies(
+        session,
+        user,
+        statuses=statuses or [EscalationStatus.OPEN],
+        levels=level,
+        limit=limit,
+        offset=offset,
+    )
+    overrides = escalation.active_overrides(session, [r.incident_id for r in rows])
+    items = []
+    for row in rows:
+        incident = row.incident
+        override = overrides.get(incident.id)
+        items.append(
+            EmergencyItem.model_validate(
+                {
+                    "incident": {
+                        "incident_id": incident.id,
+                        "incident_number": incident.incident_number,
+                        "title": incident.title,
+                        "department": incident.department.code,
+                        "status": incident.status,
+                        "severity": incident.severity,
+                        "situation": incident.situation,
+                        "reported_at": incident.reported_at,
+                    },
+                    "escalation": escalation.escalation_out(row, user),
+                    "override": escalation.override_block(override) if override else None,
+                }
+            )
+        )
+    return EmergencyList(
+        items=items,
+        total=total,
+        limit=limit,
+        offset=offset,
+        open_counts=counts,
+        rules={
+            rule_id: f"{level}: {reason}"
+            for rule_id, (level, reason) in escalation_rules.RULES.items()
+        },
+        notes=EMERGENCY_NOTES,
+    )
+
+
+@router.post(
+    "/escalations/{escalation_id}/acknowledge",
+    summary="Acknowledge an escalation (an administrator has looked at the incident)",
+    description="Closes an OPEN escalation as seen, with an optional note. Executes nothing. "
+    "409 `escalation_not_open` when it is already acknowledged or superseded.",
+    responses={**CONFLICT, **FORBIDDEN_OWN},
+)
+def acknowledge_escalation(
+    escalation_id: uuid.UUID,
+    user: Reviewer,
+    session: DbSession,
+    body: Annotated[EscalationAcknowledgeRequest | None, Body()] = None,
+) -> EscalationOut:
+    row = escalation.acknowledge(session, user, escalation_id, body.note if body else None)
+    return escalation_response(row, user)
+
+
+@router.get(
+    "/incidents/{incident_id}/priority-explanation",
+    summary="Why an incident has its priority",
+    description="From its entry in the newest prioritisation built within your visibility: "
+    "each factor's points, share of the score, evidence or the reason it is unknown; the "
+    "safety rules; the escalation rules met; the missing, outdated or unreliable data "
+    "affecting the decision (with the points at stake); the active override and the latest "
+    "escalation; and a plain-language summary. With include_ai (default), the central agent "
+    "also explains that evidence with Gemini (labelled AI-generated; it cannot change the "
+    "priority or an escalation; kept once it succeeded). 404 `not_prioritised` when the "
+    "incident has not been prioritised in your view yet.",
+)
+def priority_explanation(
+    incident_id: uuid.UUID,
+    user: Reviewer,
+    session: DbSession,
+    agent: Agent,
+    include_ai: Annotated[
+        bool, Query(description="Ask the central agent for an AI explanation of the evidence")
+    ] = True,
+) -> PriorityExplanationOut:
+    explanation = agent.explain_priority(session, user, incident_id, include_ai=include_ai)
+    return PriorityExplanationOut.model_validate(
+        {
+            **explanation.content,
+            "run": run_summary(explanation.entry.run),
+            "score_note": priority_rules.SCORE_NOTE,
+        }
+    )
+
+
+@router.post(
+    "/incidents/{incident_id}/priority-override",
+    status_code=status.HTTP_201_CREATED,
+    summary="Override an incident's priority level (mandatory reason)",
+    description="Department administrators for their department's incidents, central "
+    "administrators for any; never on your own submission, and only for an unresolved "
+    "incident. Replaces an active override (a department administrator cannot replace a "
+    "central administrator's). The override ranks the incident in later prioritisations; the "
+    "computed level, the incident and any escalation are unchanged. 409 `escalation_open` "
+    "when lowering below HIGH while an EMERGENCY escalation is unacknowledged; 409 "
+    "`incident_closed` for a resolved incident. Audited and kept in the priority history.",
+    responses={**CONFLICT, **FORBIDDEN_OWN},
+)
+def override_priority(
+    incident_id: uuid.UUID, body: PriorityOverrideRequest, user: Reviewer, session: DbSession
+) -> PriorityOverrideOut:
+    row = escalation.set_override(session, user, incident_id, body.priority_level, body.reason)
+    return override_response(row)
+
+
+@router.post(
+    "/incidents/{incident_id}/priority-override/clear",
+    summary="Remove an incident's priority override (mandatory reason)",
+    description="The computed level ranks the incident again from the next prioritisation. "
+    "404 `no_override` when there is none. Audited and kept in the priority history.",
+    responses=FORBIDDEN_OWN,
+)
+def clear_priority_override(
+    incident_id: uuid.UUID,
+    body: PriorityOverrideClearRequest,
+    user: Reviewer,
+    session: DbSession,
+) -> PriorityOverrideOut:
+    row = escalation.clear_override(session, user, incident_id, body.reason)
+    return override_response(row)
+
+
+@router.get(
+    "/incidents/{incident_id}/priority-history",
+    summary="An incident's priority changes, overrides and escalations",
+    description="Computed level changes in your view (with the factor and rule changes behind "
+    "them), every override set or cleared (with its reason and author) and every escalation, "
+    "newest first; plus the current computed and effective level.",
+)
+def priority_history(
+    incident_id: uuid.UUID,
+    user: Reviewer,
+    session: DbSession,
+    limit: Limit = 50,
+    offset: Offset = 0,
+) -> PriorityHistoryOut:
+    found = escalation.history(session, user, incident_id, limit=limit, offset=offset)
+    active = next((o for o in found.overrides if o.cleared_at is None), None)
+    entry = found.entry
+    computed = entry.priority_level if entry is not None else None
+    return PriorityHistoryOut(
+        incident_id=found.incident.id,
+        incident_number=found.incident.incident_number,
+        current=CurrentPriorityOut.model_validate(
+            {
+                "computed_level": computed,
+                "effective_level": active.priority_level if active else computed,
+                "score": entry.score if entry is not None else None,
+                "prioritised_at": entry.run.created_at if entry is not None else None,
+                "override": escalation.override_block(active) if active else None,
+            }
+        ),
+        changes=[change_response(c) for c in found.changes],
+        total=found.total,
+        limit=limit,
+        offset=offset,
+        overrides=[override_response(o) for o in found.overrides],
+        escalations=[escalation_response(e, user) for e in found.escalations],
     )

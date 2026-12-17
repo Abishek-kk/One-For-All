@@ -25,7 +25,7 @@ from app.db.session import DbSession
 from app.intelligence import cascade, service
 from app.intelligence.gemini import IncidentInterpreter
 from app.models import IncidentAnalysis
-from app.models.enums import AnalysisReviewStatus
+from app.models.enums import AnalysisReviewStatus, EscalationTrigger
 from app.schemas.common import ErrorResponse
 from app.schemas.intelligence import (
     AnalysisHistory,
@@ -212,27 +212,41 @@ def review_analysis(
     return to_response(row)
 
 
+def _escalation_check(request: Request, trigger: EscalationTrigger) -> service.FollowUp | None:
+    """The central agent's deterministic escalation check, as a background follow-up."""
+    agent = getattr(request.app.state, "decision_agent", None)
+    return partial(agent.check_escalation, trigger=trigger) if agent is not None else None
+
+
 def schedule_analysis(
     request: Request, background: BackgroundTasks, session: Session, incident_id: uuid.UUID
 ) -> bool:
-    """Queue the automatic analysis of a just-submitted incident. It runs after the response
-    has been sent, so the submission is never held up; a failure here never fails the
-    submission either (the incident is already saved)."""
+    """Queue the automatic analysis of a just-submitted incident, followed by the central
+    agent's escalation check. Both run after the response has been sent, so the submission is
+    never held up; a failure here never fails the submission either (the incident is already
+    saved). When no analysis is queued, the escalation check still runs on the report itself.
+    Returns whether the analysis was queued."""
     settings = request.app.state.settings
     database = request.app.state.database
-    if not settings.AUTO_ANALYZE_INCIDENTS or database is None:
+    if database is None:
         return False
-    try:
-        service.mark_scheduled(session, incident_id)
-    except Exception:  # noqa: BLE001 (the incident is saved; analysis can be requested later)
-        logger.exception("Could not schedule the incident analysis")
-        session.rollback()
-        return False
-    background.add_task(
-        service.run_scheduled,
-        database.session_factory,
-        incident_id,
-        interpreter=request.app.state.incident_interpreter,
-        load_dependencies=partial(get_dependencies, settings),
-    )
-    return True
+    if settings.AUTO_ANALYZE_INCIDENTS:
+        try:
+            service.mark_scheduled(session, incident_id)
+        except Exception:  # noqa: BLE001 (the incident is saved; analysis can be requested later)
+            logger.exception("Could not schedule the incident analysis")
+            session.rollback()
+        else:
+            background.add_task(
+                service.run_scheduled,
+                database.session_factory,
+                incident_id,
+                interpreter=request.app.state.incident_interpreter,
+                load_dependencies=partial(get_dependencies, settings),
+                followup=_escalation_check(request, EscalationTrigger.ANALYSIS),
+            )
+            return True
+    check = _escalation_check(request, EscalationTrigger.SUBMISSION)
+    if check is not None:
+        background.add_task(service.run_followup, database.session_factory, incident_id, check)
+    return False

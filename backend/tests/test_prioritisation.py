@@ -630,12 +630,25 @@ def test_rejected_incomplete_or_outdated_records_are_not_used() -> None:
 # ---------------------------------------------------------------- service and storage
 
 
+class Result(list[Any]):
+    def all(self) -> list[Any]:
+        return list(self)
+
+    def first(self) -> Any:
+        return self[0] if self else None
+
+    def unique(self) -> "Result":
+        return self
+
+
 class Recorder:
-    """A session that records what is stored."""
+    """A session that records what is stored. Queries find nothing (no earlier entries,
+    overrides, escalations or administrators) unless a test patches the reader."""
 
     def __init__(self, count: int = 0) -> None:
         self.added: list[Any] = []
         self.commits = 0
+        self.flushes = 0
         self.count = count
 
     def add(self, row: Any) -> None:
@@ -644,8 +657,17 @@ class Recorder:
     def commit(self) -> None:
         self.commits += 1
 
+    def flush(self) -> None:
+        self.flushes += 1
+
     def scalar(self, statement: Any) -> int:
         return self.count
+
+    def scalars(self, statement: Any) -> Result:
+        return Result()
+
+    def execute(self, statement: Any) -> Result:
+        return Result()
 
     def of(self, kind: type) -> list[Any]:
         return [row for row in self.added if isinstance(row, kind)]
@@ -687,10 +709,11 @@ def test_run_is_stored_with_every_factor_and_audited(monkeypatch: pytest.MonkeyP
     assert {f["factor"] for f in rows[0].result["factors"]} == set(priority_rules.DEFAULT_WEIGHTS)
     assert all(r.run_id == stored_run.id for r in rows)
     assert rows[2].source_analysis_id == SCENARIO[0].analysis_id
-    (audit,) = session.of(AuditLog)
-    assert audit.action == "INCIDENTS_PRIORITISED"
+    (audit,) = [a for a in session.of(AuditLog) if a.action == "INCIDENTS_PRIORITISED"]
     assert audit.new_values["executed"] is False
     assert audit.new_values["run_id"] == str(stored_run.id)
+    assert audit.new_values["priority_changes"] == 3  # first prioritisation of all three
+    assert len(audit.new_values["escalations"]) == 1  # the gas leak with people trapped
 
 
 def test_department_admin_runs_within_their_visibility(monkeypatch: pytest.MonkeyPatch) -> None:

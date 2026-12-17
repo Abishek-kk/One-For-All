@@ -8,16 +8,18 @@ not exist is reported as UNKNOWN, never estimated.
 
 import uuid
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from app.models.enums import (
     ConfidenceLevel,
     DepartmentCode,
+    EscalationLevel,
     IncidentSituation,
     IncidentStatus,
     PriorityLevel,
+    RoleCode,
     Severity,
 )
 from app.schemas.multi_incident import AppliedFilters, ListAnalysisState
@@ -32,8 +34,23 @@ FactorName = Literal[
     "infrastructure_dependencies",
 ]
 SafetyRule = Literal[
-    "LIFE_THREAT", "EMERGENCY_INDICATORS", "IMMEDIATE_REVIEW", "CRITICAL_SEVERITY", "UNKNOWN_SAFETY"
+    "LIFE_THREAT",
+    "EMERGENCY_INDICATORS",
+    "LIFE_SAFETY_RISK",
+    "IMMEDIATE_REVIEW",
+    "CRITICAL_SEVERITY",
+    "UNKNOWN_SAFETY",
 ]
+EscalationRule = Literal[
+    "LIFE_THREAT_REPORTED",
+    "LIFE_SAFETY_HAZARD",
+    "CRITICAL_PRIORITY",
+    "CRITICAL_SEVERITY_REPORTED",
+    "IMMEDIATE_REVIEW_REQUIRED",
+    "CRITICAL_FACILITY_AT_RISK",
+    "SAFETY_UNASSESSED",
+]
+DataIssueKind = Literal["MISSING", "OUTDATED", "UNRELIABLE"]
 
 
 class PriorityFactorOut(BaseModel):
@@ -60,6 +77,56 @@ class SafetyRuleOut(BaseModel):
     raised_from: PriorityLevel | None
     effect: Literal["RAISED", "NO_CHANGE"]
     reason: str
+
+
+class DataIssueOut(BaseModel):
+    """Missing, outdated or unreliable data affecting the priority."""
+
+    kind: DataIssueKind = Field(
+        description="MISSING: no evidence. OUTDATED: changed since, or old. UNRELIABLE: "
+        "unverified, simulated, rejected or low-confidence evidence (not counted as verified)."
+    )
+    subject: str
+    detail: str
+    affects: list[str] = Field(description="The factors it affects")
+    points_at_stake: float | None = Field(
+        description="How many points the score could gain if it were known (factor issues)"
+    )
+
+
+class EscalationRuleOut(BaseModel):
+    rule_id: EscalationRule
+    level: EscalationLevel
+    reason: str
+    basis: Literal["REPORT", "RECORDED_DATA", "COMPUTED_PRIORITY", "MISSING_DATA"] = Field(
+        description="REPORT: the report as submitted. RECORDED_DATA: stored analysis or "
+        "decision backed by real data. COMPUTED_PRIORITY: the computed level. MISSING_DATA: "
+        "escalated because the risk cannot be assessed."
+    )
+    evidence: list[str]
+
+
+class EscalationAssessmentOut(BaseModel):
+    """The deterministic escalation rules, evaluated with the priority (no AI)."""
+
+    escalate: bool
+    level: EscalationLevel | None
+    rules: list[EscalationRuleOut] = Field(description="Human-safety (EMERGENCY) rules first")
+    human_safety_risk: bool = Field(description="An EMERGENCY rule (risk to people) is met")
+    caveats: list[str] = Field(description="Uncertain data affecting the escalation")
+    version: str
+    note: str
+
+
+class OverrideBlockOut(BaseModel):
+    """An administrator's override in force when the incident was ranked."""
+
+    override_id: uuid.UUID
+    priority_level: PriorityLevel
+    reason: str
+    overridden_by: uuid.UUID
+    overridden_by_role: RoleCode
+    created_at: datetime
 
 
 class ConfidenceFactorOut(BaseModel):
@@ -95,7 +162,12 @@ class IncidentSnapshotOut(BaseModel):
 class PrioritisedIncident(BaseModel):
     rank: int = Field(ge=1)
     incident: IncidentSnapshotOut
-    priority_level: PriorityLevel = Field(description="After the safety rules")
+    priority_level: PriorityLevel = Field(description="Computed, after the safety rules")
+    effective_level: PriorityLevel | None = Field(
+        default=None,
+        description="What the ranking used: the administrator's override, else priority_level",
+    )
+    override: OverrideBlockOut | None = None
     score: float = Field(ge=0, le=100, description="Relative score; not a probability")
     score_upper: float = Field(
         ge=0, le=100, description="The score if every unknown factor were at its maximum"
@@ -113,9 +185,22 @@ class PrioritisedIncident(BaseModel):
     source_analysis_id: uuid.UUID | None = Field(description="The analysis used, if any")
     source_decision_id: uuid.UUID | None = Field(description="The agent decision used, if any")
     analysis_notes: list[str] = Field(description="Why an analysis or decision was not used")
+    data_issues: list[DataIssueOut] = Field(
+        default_factory=list, description="Missing, outdated or unreliable data"
+    )
+    escalation: EscalationAssessmentOut | None = Field(
+        default=None, description="Escalation rules (null for entries stored before them)"
+    )
     possible_duplicates: list[str] = Field(description="Incident numbers (flagged, not merged)")
     ranking_reason: str
     reasoning: list[str]
+
+    @model_validator(mode="before")
+    @classmethod
+    def _effective(cls, data: Any) -> Any:
+        if isinstance(data, dict) and not data.get("effective_level"):
+            return {**data, "effective_level": data.get("priority_level")}
+        return data
 
 
 class PriorityConfigOut(BaseModel):
@@ -134,7 +219,7 @@ class PrioritisationRunSummary(BaseModel):
     filtered: bool = Field(description="Narrower than every unresolved incident in scope")
     filters: AppliedFilters
     incident_count: int
-    level_counts: dict[str, int]
+    level_counts: dict[str, int] = Field(description="Incidents per effective level")
     config_fingerprint: str
     engine_version: str
 

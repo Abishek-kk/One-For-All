@@ -234,6 +234,40 @@ class PriorityLevel(StrEnum):
     LOW = "LOW"
 
 
+class EscalationLevel(StrEnum):
+    """Why an incident needs immediate administrator attention (app.intelligence.
+    escalation_rules). EMERGENCY: a risk to human safety. URGENT: a critical incident."""
+
+    EMERGENCY = "EMERGENCY"
+    URGENT = "URGENT"
+
+
+class EscalationStatus(StrEnum):
+    """OPEN until an administrator acknowledges it; SUPERSEDED by a newer, more serious
+    escalation of the same incident."""
+
+    OPEN = "OPEN"
+    ACKNOWLEDGED = "ACKNOWLEDGED"
+    SUPERSEDED = "SUPERSEDED"
+
+
+class EscalationTrigger(StrEnum):
+    """What checked the escalation rules."""
+
+    PRIORITISATION = "PRIORITISATION"
+    ANALYSIS = "ANALYSIS"
+    SUBMISSION = "SUBMISSION"
+
+
+class PriorityChangeType(StrEnum):
+    """COMPUTED: a prioritisation gave the incident a new level. OVERRIDE_SET / OVERRIDE_CLEARED:
+    an administrator overrode the level, or removed the override."""
+
+    COMPUTED = "COMPUTED"
+    OVERRIDE_SET = "OVERRIDE_SET"
+    OVERRIDE_CLEARED = "OVERRIDE_CLEARED"
+
+
 class IncidentSituation(StrEnum):
     """The reporter's view of how the incident is developing (mobile app incident form)."""
 
@@ -347,3 +381,4 @@ class NotificationType(StrEnum):
     SCHEDULE_CHANGED = "SCHEDULE_CHANGED"
     REPLANNING_ALERT = "REPLANNING_ALERT"
     GENERAL = "GENERAL"
+    EMERGENCY_ESCALATION = "EMERGENCY_ESCALATION"

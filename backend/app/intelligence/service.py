@@ -696,20 +696,27 @@ def mark_scheduled(session: Session, incident_id: uuid.UUID) -> None:
     session.commit()
 
 
+FollowUp = Callable[[Session, uuid.UUID], object]
+
+
 def run_scheduled(
     session_factory: sessionmaker[Session],
     incident_id: uuid.UUID,
     *,
     interpreter: IncidentInterpreter | None,
     load_dependencies: Callable[[], Sequence[Dependency]],
+    followup: FollowUp | None = None,
 ) -> IncidentAnalysis | None:
     """Background task: analyse a newly submitted incident. Uses its own session (the
     request's is closed by now) and never raises: a failure is logged and audited, and readers
-    then see the analysis as FAILED."""
+    then see the analysis as FAILED. Then runs `followup` (the central agent's escalation
+    check), whether the analysis succeeded or not: a failed analysis must not hold back an
+    emergency the report itself shows."""
+    result: IncidentAnalysis | None = None
     try:
         with session_factory() as session:
             incident = incident_service.load(session, incident_id)
-            return _run(
+            result = _run(
                 session,
                 department_viewer(incident),
                 incident,
@@ -720,7 +727,20 @@ def run_scheduled(
     except Exception as exc:  # noqa: BLE001 (background task: record, never propagate)
         logger.exception("Automatic incident analysis failed", extra={"incident": str(incident_id)})
         _record_failure(session_factory, incident_id, type(exc).__name__)
-        return None
+    if followup is not None:
+        run_followup(session_factory, incident_id, followup)
+    return result
+
+
+def run_followup(
+    session_factory: sessionmaker[Session], incident_id: uuid.UUID, followup: FollowUp
+) -> None:
+    """Background task: `followup(session, incident_id)` in its own session. Never raises."""
+    try:
+        with session_factory() as session:
+            followup(session, incident_id)
+    except Exception:  # noqa: BLE001 (background task: log, never propagate)
+        logger.exception("Escalation check failed", extra={"incident": str(incident_id)})
 
 
 def _record_failure(

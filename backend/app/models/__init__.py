@@ -6,6 +6,7 @@ from app.models.agent_decision import AgentDecision
 from app.models.asset import InfrastructureAsset
 from app.models.audit import AuditLog
 from app.models.department import Department
+from app.models.escalation import EscalationEvent, PriorityChange, PriorityOverride
 from app.models.evidence import Evidence
 from app.models.incident import Incident
 from app.models.incident_analysis import IncidentAnalysis
@@ -24,6 +25,7 @@ __all__ = [
     "AuditLog",
     "Base",
     "Department",
+    "EscalationEvent",
     "Evidence",
     "Incident",
     "IncidentAnalysis",
@@ -32,6 +34,8 @@ __all__ = [
     "Notification",
     "Place",
     "PlannedWork",
+    "PriorityChange",
+    "PriorityOverride",
     "PriorityRun",
     "Role",
     "Task",

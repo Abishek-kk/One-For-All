@@ -20,6 +20,13 @@ replace the incident intelligence of Phases 09-10; it builds on it:
                     weighted priority score, safety rules and ranking (priority_rules)
                     -> stored PriorityRun. Deterministic; no AI call. It never changes an
                     incident.
+                    -> deterministic escalation rules (escalation_rules), human safety first;
+                    escalations stored, audited and notified to administrators. Also checked
+                    for one incident right after its automatic analysis.
+
+    one incident's priority -> deterministic explanation (factors, rules, data issues, override,
+                    escalation) -> optional Gemini explanation of that evidence (it cannot
+                    change the priority or an escalation)
 
 The agent recommends; it never executes anything. Every decision starts PENDING review and is
 marked execution_status NOT_EXECUTED. Gemini only interprets report text (existing step) and
@@ -59,12 +66,19 @@ from app.models import (
     AgentDecision,
     AuditLog,
     Department,
+    EscalationEvent,
     Incident,
     InfrastructureAsset,
     PlannedWork,
     PriorityRun,
 )
-from app.models.enums import ApprovalDecision, DecisionType, EntityType, RelationshipType
+from app.models.enums import (
+    ApprovalDecision,
+    DecisionType,
+    EntityType,
+    EscalationTrigger,
+    RelationshipType,
+)
 from app.models.types import SRID
 from app.schemas.decision_agent import DecisionResult
 from app.services import (
@@ -322,6 +336,42 @@ class UrbanATCDecisionAgent:
         Reuses the stored analyses and decisions; runs no analysis and calls no AI."""
         return prioritisation.prioritise(
             session, user, filters, config=self.priority_config, now=now
+        )
+
+    # ------------------------------------------------------- escalation and explanation
+
+    def check_escalation(
+        self,
+        session: Session,
+        incident_id: uuid.UUID,
+        *,
+        trigger: EscalationTrigger = EscalationTrigger.ANALYSIS,
+        now: datetime | None = None,
+    ) -> list[EscalationEvent]:
+        """Check one incident against the deterministic escalation rules at once (after its
+        automatic analysis, or at submission) and record any escalation. No AI is involved."""
+        return prioritisation.check_incident(
+            session, incident_id, config=self.priority_config, trigger=trigger, now=now
+        )
+
+    def explain_priority(
+        self,
+        session: Session,
+        user: AuthenticatedUser,
+        incident_id: uuid.UUID,
+        *,
+        include_ai: bool = True,
+        now: datetime | None = None,
+    ) -> prioritisation.Explanation:
+        """Why the incident has its priority (deterministic), with the agent's AI explanation
+        of that evidence when Gemini is configured; the AI part cannot change anything."""
+        return prioritisation.explain(
+            session,
+            user,
+            incident_id,
+            explainer=self.explainer,
+            include_ai=include_ai,
+            now=now,
         )
 
     # -------------------------------------------------------------------------- storage

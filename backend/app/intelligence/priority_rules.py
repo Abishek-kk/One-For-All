@@ -46,6 +46,8 @@ Safety rules can only raise it, never lower it:
 
   LIFE_THREAT          emergency indicators and (severity CRITICAL or ESCALATING)  -> CRITICAL
   EMERGENCY_INDICATORS emergency indicators in the report                          -> HIGH
+  LIFE_SAFETY_RISK     a life-safety rule backed by real data, or a life-safety
+                       conflict in the central agent's current decision            -> HIGH
   IMMEDIATE_REVIEW     the analysis requires immediate human review                -> HIGH
   CRITICAL_SEVERITY    reported severity CRITICAL                                  -> HIGH
   UNKNOWN_SAFETY       human safety UNKNOWN (a risk cannot be ruled out)           -> MEDIUM
@@ -66,9 +68,15 @@ heuristic (not a probability):
   INSUFFICIENT_DATA when coverage < 0.4; HIGH >= 0.70 (only for a verified incident,
   otherwise capped at MEDIUM), MEDIUM >= 0.45, LOW below.
 
-RANKING: level (CRITICAL first), then score, then score_upper (more that could still raise it),
-then reported earlier (waiting longer), then incident number. Every entry states why it ranks
-above the next and below the previous one.
+DATA ISSUES: every entry lists what is MISSING (no evidence), OUTDATED (changed since, or old)
+or UNRELIABLE (unverified, simulated, rejected, low confidence) and the factors it affects,
+with the points at stake (how far the score could rise if it were known).
+
+RANKING: effective level (an administrator's override, else the computed level; CRITICAL
+first), then human safety (the factor's known value: human safety risks come first within a
+level), then score, then score_upper (more that could still raise it), then reported earlier
+(waiting longer), then incident number. Every entry states why it ranks above the next and
+below the previous one.
 """
 
 import hashlib
@@ -94,7 +102,7 @@ from app.models.enums import (
 
 logger = get_logger(__name__)
 
-VERSION = "1.0"
+VERSION = "1.1"
 SCORE_NOTE = (
     "Relative priority score from 0 to 100: a weighted sum of the factors with fixed, "
     "configurable weights. It orders incidents against each other. It is not a probability, a "
@@ -155,6 +163,14 @@ ANALYSIS_CONFIDENCE = {
     ConfidenceLevel.LOW: 0.4,
     ConfidenceLevel.INSUFFICIENT_DATA: 0.1,
 }
+STALE_AFTER = timedelta(days=7)
+# Factors that need the incident's analysis.
+ANALYSIS_FACTORS = (
+    "human_safety",
+    "critical_facilities",
+    "cross_department",
+    "infrastructure_dependencies",
+)
 # Statuses of incidents an administrator has verified (ACTIVE lifecycle).
 VERIFIED_STATUSES = {"VERIFIED", "ANALYZING", "PLAN_PENDING", "APPROVED", "IN_PROGRESS"}
 SUPPORTED = (ImpactStatus.CONFIRMED, ImpactStatus.POTENTIAL)
@@ -280,6 +296,10 @@ class PriorityEvidence:
     decision: dict[str, Any] | None = None
     decision_id: uuid.UUID | None = None
     duplicates: list[str] = field(default_factory=list)
+    department_id: uuid.UUID | None = None
+    # Missing, outdated or unreliable inputs found while gathering (kind, subject, detail,
+    # affects); the factors add their own in `evaluate`.
+    data_issues: list[dict[str, Any]] = field(default_factory=list)
     # Data sources the run checked once for every incident.
     places_dataset: bool = True
     population: int | None = None
@@ -388,6 +408,33 @@ def emergency_indicators(ev: PriorityEvidence) -> list[str]:
     return assessment.emergency_words(ev.report_text)
 
 
+def life_safety_impacts(ev: PriorityEvidence) -> tuple[list[str], list[str]]:
+    """Life-safety cross-department rules in the analysis: (backed by real data, on unverified
+    or simulated data only). Both empty without a usable analysis."""
+    supported: list[str] = []
+    unverified: list[str] = []
+    for impact in _impacts(ev.analysis or {}):
+        if impact.get("rule_id") not in LIFE_SAFETY_RULES:
+            continue
+        text = f"{impact['rule_id']}: {impact.get('explanation') or 'cross-department rule'}"
+        if impact.get("status") in SUPPORTED:
+            supported.append(text)
+        elif impact.get("status") == ImpactStatus.UNVERIFIED:
+            unverified.append(text)
+    return supported, unverified
+
+
+def life_safety_conflicts(ev: PriorityEvidence) -> list[str]:
+    """Conflicts in the central agent's current decision with an option protecting life."""
+    if ev.decision is None:
+        return []
+    return [
+        f"The central agent weighs life safety: {c.get('description', '')}"
+        for c in _dicts(ev.decision.get("conflicts"))
+        if any("LIFE_SAFETY" in (o.get("protects") or []) for o in _dicts(c.get("options")))
+    ]
+
+
 def human_safety(ev: PriorityEvidence) -> Factor:
     analysis = ev.analysis
     words = emergency_indicators(ev)
@@ -404,15 +451,7 @@ def human_safety(ev: PriorityEvidence) -> Factor:
     if analysis is not None:
         value = value or 0.0
         sources.append("INCIDENT_ANALYSIS")
-        supported, unverified = [], []
-        for impact in _impacts(analysis):
-            if impact.get("rule_id") not in LIFE_SAFETY_RULES:
-                continue
-            text = f"{impact['rule_id']}: {impact.get('explanation') or 'cross-department rule'}"
-            if impact.get("status") in SUPPORTED:
-                supported.append(text)
-            elif impact.get("status") == ImpactStatus.UNVERIFIED:
-                unverified.append(text)
+        supported, unverified = life_safety_impacts(ev)
         if supported:
             value = max(value, 0.75)
             evidence.extend(supported)
@@ -428,20 +467,12 @@ def human_safety(ev: PriorityEvidence) -> Factor:
                 "life-safety action."
             )
             reasons.append(f"a public-hazard category ({category})")
-    if ev.decision is not None:
-        conflicts = [
-            c
-            for c in _dicts(ev.decision.get("conflicts"))
-            if any("LIFE_SAFETY" in (o.get("protects") or []) for o in _dicts(c.get("options")))
-        ]
-        if conflicts:
-            value = max(value or 0.0, 0.75)
-            sources.append("AGENT_DECISION")
-            evidence.extend(
-                f"The central agent weighs life safety: {c.get('description', '')}"
-                for c in conflicts
-            )
-            reasons.append("a life-safety conflict in the central agent's decision")
+    conflicts = life_safety_conflicts(ev)
+    if conflicts:
+        value = max(value or 0.0, 0.75)
+        sources.append("AGENT_DECISION")
+        evidence.extend(conflicts)
+        reasons.append("a life-safety conflict in the central agent's decision")
     if value is None:
         return _unknown(
             "human_safety",
@@ -709,6 +740,90 @@ def _evaluate_factor(name: str, ev: PriorityEvidence, now: datetime) -> Factor:
         return _unknown(name, "The recorded data for this factor could not be read.")
 
 
+# ------------------------------------------------------------------------- data issues
+
+
+def data_issue(
+    kind: str,
+    subject: str,
+    detail: str,
+    affects: Iterable[str] = (),
+    points_at_stake: float | None = None,
+) -> dict[str, Any]:
+    """MISSING (no evidence), OUTDATED (changed since, or old) or UNRELIABLE (unverified,
+    simulated, rejected or low confidence)."""
+    return {
+        "kind": kind,
+        "subject": subject,
+        "detail": detail,
+        "affects": list(affects),
+        "points_at_stake": points_at_stake,
+    }
+
+
+def _data_issues(
+    ev: PriorityEvidence, factors: list[dict[str, Any]], now: datetime
+) -> list[dict[str, Any]]:
+    issues = list(ev.data_issues)
+    if ev.analysis is not None:
+        if ev.analysis_stale:
+            issues.append(
+                data_issue(
+                    "OUTDATED",
+                    "Incident analysis",
+                    "The incident changed after its latest analysis, which may not reflect the "
+                    "current report.",
+                    ANALYSIS_FACTORS,
+                )
+            )
+        level = ev.analysis.get("confidence_level")
+        if level in (ConfidenceLevel.LOW, ConfidenceLevel.INSUFFICIENT_DATA):
+            issues.append(
+                data_issue(
+                    "UNRELIABLE",
+                    "Incident analysis",
+                    f"The analysis itself has {level} confidence.",
+                    ANALYSIS_FACTORS,
+                )
+            )
+    if ev.status not in VERIFIED_STATUSES:
+        issues.append(
+            data_issue(
+                "UNRELIABLE",
+                "Incident report",
+                "Severity, situation and description are as reported; an administrator has not "
+                "verified them yet.",
+                ("severity", "urgency"),
+            )
+        )
+    age = now - ev.updated_at
+    if age > STALE_AFTER:
+        issues.append(
+            data_issue(
+                "OUTDATED",
+                "Incident report",
+                f"Last updated {age.days} days ago; the situation may have changed since.",
+                ("urgency",),
+            )
+        )
+    for f in factors:
+        if f["status"] == "KNOWN":
+            continue
+        # A situation the reporter did not give is missing; other partial evidence rests on
+        # simulated, assumed or unverified data.
+        missing = f["status"] == "UNKNOWN" or f["factor"] == "urgency"
+        issues.append(
+            data_issue(
+                "MISSING" if missing else "UNRELIABLE",
+                f["label"],
+                f["unknown_reason"] or f["explanation"],
+                (f["factor"],),
+                round(f["upper_points"] - f["points"], 1),
+            )
+        )
+    return issues
+
+
 # ------------------------------------------------------------------------- evaluation
 
 
@@ -736,6 +851,19 @@ def _safety_rules(
         )
     if emergency:
         rules.append(("EMERGENCY_INDICATORS", L.HIGH, "Emergency indicators in the report."))
+    try:
+        life_safety = bool(life_safety_impacts(ev)[0] or life_safety_conflicts(ev))
+    except (KeyError, TypeError, AttributeError):
+        life_safety = False
+    if life_safety:
+        rules.append(
+            (
+                "LIFE_SAFETY_RISK",
+                L.HIGH,
+                "A life-safety rule backed by real data, or a life-safety conflict in the "
+                "central agent's current decision.",
+            )
+        )
     if analysis.get("requires_immediate_human_review") is True:
         rules.append(
             ("IMMEDIATE_REVIEW", L.HIGH, "The incident analysis requires immediate human review.")
@@ -881,6 +1009,9 @@ def evaluate(ev: PriorityEvidence, config: PriorityConfig, now: datetime) -> dic
             "updated_at": ev.updated_at,
         },
         "priority_level": level,
+        # Until an administrator's override is applied (prioritisation does that).
+        "effective_level": level,
+        "override": None,
         "score": score,
         "score_upper": upper,
         "score_level": score_level,
@@ -894,6 +1025,7 @@ def evaluate(ev: PriorityEvidence, config: PriorityConfig, now: datetime) -> dic
         "source_analysis_id": ev.analysis_id if ev.analysis is not None else None,
         "source_decision_id": ev.decision_id if ev.decision is not None else None,
         "analysis_notes": ev.analysis_notes,
+        "data_issues": _data_issues(ev, out, now),
         "possible_duplicates": ev.duplicates,
     }
 
@@ -901,10 +1033,23 @@ def evaluate(ev: PriorityEvidence, config: PriorityConfig, now: datetime) -> dic
 # ---------------------------------------------------------------------------- ranking
 
 
+def effective_level(item: dict[str, Any]) -> PriorityLevel:
+    return PriorityLevel(item.get("effective_level") or item["priority_level"])
+
+
+def safety_value(item: dict[str, Any]) -> float:
+    """The human-safety factor's known value (0 when unknown: never estimated)."""
+    for factor in item["factors"]:
+        if factor["factor"] == "human_safety":
+            return float(factor["value"] or 0.0)
+    return 0.0
+
+
 def sort_key(item: dict[str, Any]) -> tuple[Any, ...]:
     incident = item["incident"]
     return (
-        LEVEL_RANK[item["priority_level"]],
+        LEVEL_RANK[effective_level(item)],
+        -safety_value(item),
         -item["score"],
         -item["score_upper"],
         incident["reported_at"],
@@ -914,6 +1059,7 @@ def sort_key(item: dict[str, Any]) -> tuple[Any, ...]:
 
 DIFFERENCES = {
     "level": "a higher priority level ({a} vs {b})",
+    "safety": "the same level and a higher human-safety risk ({a:g} vs {b:g})",
     "score": "the same level and a higher score ({a:g} vs {b:g})",
     "upper": "the same level and score, and more unknown evidence that could raise it "
     "(upper bound {a:g} vs {b:g})",
@@ -925,7 +1071,8 @@ DIFFERENCES = {
 def _difference(higher: dict[str, Any], lower: dict[str, Any]) -> str:
     """What `higher` has that puts it above `lower`: the first ordering key that differs."""
     pairs = [
-        ("level", higher["priority_level"], lower["priority_level"]),
+        ("level", effective_level(higher), effective_level(lower)),
+        ("safety", safety_value(higher), safety_value(lower)),
         ("score", higher["score"], lower["score"]),
         ("upper", higher["score_upper"], lower["score_upper"]),
         ("reported", higher["incident"]["reported_at"], lower["incident"]["reported_at"]),
@@ -941,6 +1088,13 @@ def _reasoning(item: dict[str, Any]) -> list[str]:
         f"{item['priority_level']} priority, score {item['score']:g} of 100 "
         f"(relative score, not a probability)."
     ]
+    override = item.get("override")
+    if override:
+        lines.append(
+            f"Ranked as {override['priority_level']}: overridden by an administrator "
+            f"({override['overridden_by_role']}). Reason: {override['reason']} The computed "
+            f"level stays {item['priority_level']}."
+        )
     contributions = sorted(
         (f for f in item["factors"] if f["points"] > 0), key=lambda f: -f["points"]
     )
@@ -1011,5 +1165,5 @@ def rank(items: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
 def level_counts(items: Iterable[dict[str, Any]]) -> dict[str, int]:
     counts = {str(level): 0 for level in LEVEL_ORDER}
     for item in items:
-        counts[str(item["priority_level"])] += 1
+        counts[str(effective_level(item))] += 1
     return counts

@@ -44,6 +44,7 @@ def test_single_linear_history() -> None:
     assert len(script.get_heads()) == 1
     revisions = [rev.revision for rev in script.walk_revisions()]
     assert revisions == [
+        "20261217_0010",
         "20261217_0009",
         "20261217_0008",
         "20261217_0007",
@@ -64,7 +65,8 @@ def test_upgrade_creates_every_table(upgrade_sql: str) -> None:
 def test_upgrade_creates_every_index(upgrade_sql: str) -> None:
     for table in Base.metadata.tables.values():
         for index in table.indexes:
-            assert f"CREATE INDEX {index.name} " in upgrade_sql, index.name
+            kind = "UNIQUE INDEX" if index.unique else "INDEX"
+            assert f"CREATE {kind} {index.name} " in upgrade_sql, index.name
 
 
 def test_upgrade_creates_every_named_constraint(upgrade_sql: str) -> None:

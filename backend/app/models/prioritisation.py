@@ -85,8 +85,13 @@ class IncidentPriority(Base):
     run_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("priority_runs.id", ondelete="RESTRICT"))
     incident_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("incidents.id", ondelete="RESTRICT"))
     rank: Mapped[int] = mapped_column(Integer)
+    # Computed by the engine (after its safety rules).
     priority_level: Mapped[PriorityLevel] = mapped_column(
         enum_column(PriorityLevel, "priority_level")
+    )
+    # What the ranking used: an administrator's active override, else priority_level.
+    effective_level: Mapped[PriorityLevel] = mapped_column(
+        enum_column(PriorityLevel, "effective_level")
     )
     # Relative score from 0 to 100 (not a probability), and its value if every unknown
     # factor were at its maximum.
@@ -104,6 +109,9 @@ class IncidentPriority(Base):
     )
     # The full validated entry (factors, rules, confidence, reasoning).
     result: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    # The central agent's AI explanation of this entry, kept once it succeeded (the entry
+    # never changes, so neither does what it explains). Null until first requested.
+    ai_explanation: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     created_at: Mapped[datetime] = utc_now_column()
 
     run: Mapped[PriorityRun] = relationship(back_populates="items")

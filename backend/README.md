@@ -1227,8 +1227,9 @@ the incident's last change. A malformed stored result makes that factor UNKNOWN,
 
 **Level** from the score: `CRITICAL` ≥ 60, `HIGH` ≥ 40, `MEDIUM` ≥ 20, else `LOW`. Safety rules
 can only raise it: emergency words with CRITICAL severity or ESCALATING → CRITICAL; emergency
-words, immediate review required by the analysis, or CRITICAL severity → at least HIGH; human
-safety unknown → at least MEDIUM. Each applied rule is listed with its effect.
+words, a life-safety rule backed by real data or a life-safety conflict in the agent's decision
+(`LIFE_SAFETY_RISK`), immediate review required by the analysis, or CRITICAL severity → at
+least HIGH; human safety unknown → at least MEDIUM. Each applied rule is listed with its effect.
 
 **Data reliability and freshness** add or remove no points, so poor data never pushes an
 emergency down the list. They decide which evidence counts (above) and the ranking
@@ -1236,7 +1237,9 @@ emergency down the list. They decide which evidence counts (above) and the ranki
 share of the weight known); `needs_assessment` flags entries whose rank rests on missing
 evidence.
 
-**Ranking:** level, then score, then `score_upper`, then reported earlier, then incident number.
+**Ranking:** effective level (an administrator's override, else the computed level), then human
+safety (the factor's known value: within a level, risks to people come first), then score, then
+`score_upper`, then reported earlier, then incident number.
 Each entry carries `ranking_reason` (why it is above the next and below the previous one) and
 `reasoning` (contributions, rules, unknowns, confidence, possible duplicates).
 
@@ -1249,6 +1252,82 @@ and `incident_priorities` (rank, level, score, `score_upper`, confidence, `needs
 the analysis and decision used, and the full validated entry as JSONB). Runs are audited as
 `INCIDENTS_PRIORITISED`. Department admins only read runs built within their own visibility;
 "latest" ignores filtered runs.
+
+## Emergency escalation and priority explanation
+
+Deterministic rules (`app/intelligence/escalation_rules.py`) flag incidents that need
+**immediate administrator attention**. Gemini never decides an escalation: it can only explain
+the evidence afterwards. Rules are checked on every prioritisation run, and for one incident
+right after its automatic analysis (whether the analysis succeeded or failed). When
+`AUTO_ANALYZE_INCIDENTS` is off, they are checked at submission instead. Human safety comes
+first.
+
+| Rule | Level | When |
+| --- | --- | --- |
+| `LIFE_THREAT_REPORTED` | EMERGENCY | The report contains emergency words: fire, smoke, explosion, electrocution, live wire, injury, trapped, drowning, gas leak or collapse |
+| `LIFE_SAFETY_HAZARD` | EMERGENCY | A life-safety cross-department rule backed by real data, or a life-safety conflict in the agent's decision |
+| `CRITICAL_PRIORITY` | URGENT | Computed priority CRITICAL |
+| `CRITICAL_SEVERITY_REPORTED` | URGENT | Reported severity CRITICAL |
+| `IMMEDIATE_REVIEW_REQUIRED` | URGENT | The analysis requires immediate human review |
+| `CRITICAL_FACILITY_AT_RISK` | URGENT | A hospital within 200 m (real data) and a computed priority of HIGH or CRITICAL |
+| `SAFETY_UNASSESSED` | URGENT | HIGH or CRITICAL severity, and the safety risk cannot be assessed because no usable analysis exists and none is in progress |
+
+**Uncertain data** never suppresses an escalation. The report-based rules apply whether or not
+the incident has been analysed or verified, and a missing, failed or rejected analysis is itself
+a reason to escalate a serious report. Unverified or simulated data never causes an escalation
+on its own; it is listed as a caveat to check.
+
+**Escalations** are stored in `escalation_events`, with at most one OPEN escalation per incident
+(a partial unique index). Running the rules again with the same findings creates nothing. A
+higher level, or a rule not escalated before, supersedes the open escalation. Each new
+escalation is audited as `INCIDENT_ESCALATED` and creates an `EMERGENCY_ESCALATION` notification
+for every active central administrator and the incident department's administrators. An
+escalation stays OPEN until an administrator acknowledges it.
+
+**Overrides:** an administrator can override an incident's priority level with a mandatory
+reason of at least 10 characters.
+- Department administrators can override their own department's incidents; central
+  administrators can override any incident.
+- Nobody can override their own submission, and only unresolved incidents can be overridden.
+- A department administrator cannot replace or clear a central administrator's override.
+- Lowering a priority below HIGH while an EMERGENCY escalation is unacknowledged is refused
+  (`409 escalation_open`).
+- The override ranks the incident in later runs (`effective_level`). The computed
+  `priority_level`, the incident itself and any escalation are unchanged.
+
+**History:** `priority_changes` records every computed level change, per visibility, with the
+factor point changes and the safety rules added or removed. It also records every override set
+or cleared, with its author and reason. Overrides are kept in `priority_overrides` and audited
+as `PRIORITY_OVERRIDDEN` / `PRIORITY_OVERRIDE_CLEARED`.
+
+**Explanation:** each factor's points and share of the score, its evidence or why it is
+unknown, the safety rules, the escalation rules met, the active override and the latest
+escalation. It also lists the data affecting the decision, each item with the factors it
+affects and the points at stake:
+- MISSING: no evidence;
+- OUTDATED: the incident changed after it was prioritised, the analysis or decision predates a
+  change, or the data is old;
+- UNRELIABLE: unverified, simulated, rejected or low-confidence data.
+
+With `include_ai` (the default), the central agent's Gemini step also explains this evidence.
+Gemini receives no coordinates, people or override text. The result is labelled AI-generated
+and cannot change anything. A narrative naming a priority level not in the facts, or stating a
+probability, is rejected. A successful explanation is kept with the entry. Without
+`GEMINI_API_KEY` the explanation is deterministic only.
+
+| Endpoint (`SUBMISSION_REVIEW`, within scope) | Purpose |
+| --- | --- |
+| `GET /api/v1/decision-agent/emergencies?status=&level=` | Escalated incidents, EMERGENCY first then the longest waiting (default: OPEN), with the open counts per level |
+| `POST /api/v1/decision-agent/escalations/{id}/acknowledge` | Acknowledge an escalation, with an optional note (`409 escalation_not_open`) |
+| `GET /api/v1/decision-agent/incidents/{id}/priority-explanation?include_ai=` | Why the incident has its priority |
+| `POST /api/v1/decision-agent/incidents/{id}/priority-override` | Override the level, with a reason (201) |
+| `POST /api/v1/decision-agent/incidents/{id}/priority-override/clear` | Remove the override, with a reason |
+| `GET /api/v1/decision-agent/incidents/{id}/priority-history` | Changes, overrides and escalations, newest first |
+
+Evidence built from records outside your visibility is withheld from escalations. The rules met
+and their reasons are always shown. Migration 0010 adds the three tables, the
+`EMERGENCY_ESCALATION` notification type and `incident_priorities.effective_level` /
+`ai_explanation`.
 
 ## Run the server
 
