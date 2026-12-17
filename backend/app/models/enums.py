@@ -101,6 +101,73 @@ class RelationshipBasis(StrEnum):
     SIMULATED = "SIMULATED"  # Involves simulated data.
 
 
+class IncidentCategory(StrEnum):
+    """Incident intelligence taxonomy (Phase 09). Each belongs to one department, see
+    `app.intelligence.classification.CATEGORY_DEPARTMENT`."""
+
+    PIPELINE_LEAKAGE = "PIPELINE_LEAKAGE"
+    WATER_SUPPLY_DISRUPTION = "WATER_SUPPLY_DISRUPTION"
+    DRAINAGE_BLOCKAGE = "DRAINAGE_BLOCKAGE"
+    WATER_QUALITY_ISSUE = "WATER_QUALITY_ISSUE"
+    ROAD_DAMAGE = "ROAD_DAMAGE"
+    ROAD_EXCAVATION = "ROAD_EXCAVATION"
+    TRAFFIC_DISRUPTION = "TRAFFIC_DISRUPTION"
+    TRAFFIC_SIGNAL_FAULT = "TRAFFIC_SIGNAL_FAULT"
+    POWER_DISRUPTION = "POWER_DISRUPTION"
+    ELECTRICAL_INFRASTRUCTURE_DAMAGE = "ELECTRICAL_INFRASTRUCTURE_DAMAGE"
+    ELECTRICAL_MAINTENANCE = "ELECTRICAL_MAINTENANCE"
+    STREETLIGHT_FAULT = "STREETLIGHT_FAULT"
+    WASTE_OVERFLOW = "WASTE_OVERFLOW"
+    COLLECTION_DISRUPTION = "COLLECTION_DISRUPTION"
+    WASTE_FACILITY_ISSUE = "WASTE_FACILITY_ISSUE"
+
+
+class AnalysisStatus(StrEnum):
+    """Outcome of one incident analysis run."""
+
+    # Deterministic analysis and a validated Gemini interpretation.
+    COMPLETED = "COMPLETED"
+    # Deterministic analysis only: Gemini not configured, unavailable or invalid.
+    COMPLETED_WITHOUT_AI = "COMPLETED_WITHOUT_AI"
+
+
+class AnalysisReviewStatus(StrEnum):
+    """An administrator's review of an analysis's classification."""
+
+    PENDING_REVIEW = "PENDING_REVIEW"
+    ACCEPTED = "ACCEPTED"
+    CORRECTED = "CORRECTED"
+    REJECTED = "REJECTED"
+
+
+class ImpactStatus(StrEnum):
+    """How well a (cascading) impact is supported. Never a statement that it happened,
+    except CONFIRMED."""
+
+    # Supported by verified evidence: a verified incident whose drawn area covers the asset.
+    CONFIRMED = "CONFIRMED"
+    # Supported by real data (measured proximity, confirmed dependency, reported condition).
+    POTENTIAL = "POTENTIAL"
+    # Rests on unverified, assumed, outdated or simulated information.
+    UNVERIFIED = "UNVERIFIED"
+    # Cannot be assessed with the information available.
+    UNKNOWN = "UNKNOWN"
+
+
+class ConfidenceLevel(StrEnum):
+    HIGH = "HIGH"
+    MEDIUM = "MEDIUM"
+    LOW = "LOW"
+    INSUFFICIENT_DATA = "INSUFFICIENT_DATA"
+
+
+class RiskLevel(StrEnum):
+    LOW = "LOW"
+    MEDIUM = "MEDIUM"
+    HIGH = "HIGH"
+    CRITICAL = "CRITICAL"
+
+
 class IncidentStatus(StrEnum):
     REPORTED = "REPORTED"
     UNDER_REVIEW = "UNDER_REVIEW"

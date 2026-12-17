@@ -7,6 +7,7 @@ from app.api.v1.endpoints import (
     gis,
     health,
     incidents,
+    intelligence,
     planned_works,
     urban_state,
     users,
@@ -21,3 +22,4 @@ api_router.include_router(planned_works.router)
 api_router.include_router(gis.router)
 api_router.include_router(urban_state.router)
 api_router.include_router(urban_state.graph_router)
+api_router.include_router(intelligence.router)

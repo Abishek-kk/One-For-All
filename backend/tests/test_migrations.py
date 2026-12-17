@@ -44,6 +44,7 @@ def test_single_linear_history() -> None:
     assert len(script.get_heads()) == 1
     revisions = [rev.revision for rev in script.walk_revisions()]
     assert revisions == [
+        "20261217_0007",
         "20261217_0006",
         "20261217_0005",
         "20261217_0004",

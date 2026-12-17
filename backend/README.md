@@ -956,6 +956,81 @@ For the app: badge `reliability.simulated === true` as "Sample data", show
 `reliability.status` with its `reasons`, and present `potentially_affected` as "may be affected
 — needs assessment", never as confirmed damage.
 
+## Incident intelligence (Phase 09-10)
+
+Advisory analysis for department and central administrators (`SUBMISSION_REVIEW`, within their
+scope). It never changes an incident or takes an operational decision.
+
+| Endpoint | Purpose |
+| --- | --- |
+| `POST /api/v1/intelligence/incidents/{id}/analyze?radius_m=200&place_radius_m=500&max_depth=2&force_refresh=false` | Run and store a new analysis (201) |
+| `GET /api/v1/intelligence/incidents/{id}/analyses` | History, newest first |
+| `GET /api/v1/intelligence/analyses/{analysis_id}` | One stored analysis, with the report it used (`sources_used.report`) |
+| `POST /api/v1/intelligence/analyses/{analysis_id}/review` `{"decision": "ACCEPTED" \| "CORRECTED" \| "REJECTED", "corrected_category": "...", "notes": "..."}` | Administrator review of the classification (once; 409 after) |
+
+Code: `app/intelligence/` (`classification.py`, `gemini.py`, `cascade.py`, `assessment.py`,
+`service.py`), table `incident_analyses` (migration 0007).
+
+**What is AI and what is not.** Gemini only interprets the report text (title, description,
+department, type, severity, situation, location description, whether GPS exists). It receives
+no infrastructure, coordinates or reporter identity, must answer `UNKNOWN` for anything not
+stated, and its JSON is validated strictly (unknown keys, departments or categories are
+rejected). Its output appears only under `ai_interpretation` and in list items marked
+`"source": "AI"`. Category, impacts, confidence and risk are deterministic; the AI category is
+used only when the rules find none (`category_source: "AI"`).
+
+**Gemini failures.** No key, timeout, HTTP error, blocked or invalid JSON: the analysis is
+stored as `COMPLETED_WITHOUT_AI` with `ai_interpretation.status` `NOT_CONFIGURED`,
+`UNAVAILABLE` or `INVALID_RESPONSE` and the reason, and `result: null`. A later analysis of an
+unchanged report (same fields, same model) reuses the stored interpretation (`REUSED`) instead
+of calling Gemini again, unless `force_refresh=true`.
+
+**Impact statuses.** `CONFIRMED` (verified incident whose drawn area covers a real asset),
+`POTENTIAL` (real data: measured proximity, reported condition, confirmed dependency chain),
+`UNVERIFIED` (simulated, outdated or unknown-quality data, or an assumed dependency),
+`UNKNOWN` (a rule's condition, e.g. flooding or obstruction, is not mentioned: it is a question
+to ask). Sources: `GIS`, `DEPENDENCY_CONFIG` (declared chains, up to `max_depth`) and `RULE`
+(cross-department rules in `cascade.RULES`).
+
+**Confidence and risk** are documented rule tables in `app/intelligence/assessment.py`. The
+`heuristic_confidence_score` is a weighted prototype heuristic, not a calibrated probability.
+Risk is a points total (severity, other departments, hospitals/schools nearby, confirmed
+impacts, escalation, emergency words); CRITICAL, CRITICAL severity or emergency words set
+`requires_immediate_human_review`.
+
+**Visibility.** Results list infrastructure, so each analysis records whose data it was built
+from (`CITY` or `DEPARTMENT:<id>`). Department admins only see analyses built within their own
+department's visibility.
+
+Abridged response:
+
+```json
+{"analysis_id": "…", "incident_id": "…", "incident_number": "INC-000014",
+ "analysis_status": "COMPLETED", "model_name": "gemini-2.5-flash",
+ "detected_category": "PIPELINE_LEAKAGE", "category_source": "INCIDENT_TYPE",
+ "primary_department": "WATER",
+ "affected_departments": [{"department": "ROADS_TRAFFIC", "status": "POTENTIAL",
+   "impact_ids": ["I001", "I003"], "sources": ["GIS", "RULE"]}],
+ "confirmed_impacts": [], "unverified_impacts": [],
+ "potential_impacts": [{"impact_id": "I003", "order": 2, "status": "POTENTIAL",
+   "confidence_level": "MEDIUM", "source": "RULE", "rule_id": "WATER_TO_ROAD_SURFACE",
+   "department": "ROADS_TRAFFIC", "entity": {"reference": "OSM-W123", "name": "Anna Salai", "…": "…"},
+   "distance_meters": 22.1, "path": ["INC-000014", "OSM-W123"],
+   "evidence": ["About 22 m away …", "The report mentions: flood."],
+   "explanation": "Road operations on Anna Salai may be affected if flooding or excavation is confirmed.",
+   "verification_action": "Confirm on site whether water or excavation affects the carriageway of Anna Salai."}],
+ "unknown_impacts": [{"rule_id": "OBSTRUCTION_TO_TRAFFIC", "status": "UNKNOWN", "…": "…"}],
+ "risk_level": "HIGH", "confidence_level": "MEDIUM", "heuristic_confidence_score": 0.58,
+ "requires_immediate_human_review": false,
+ "evidence": [{"type": "INCIDENT_REPORT", "source": "FIELD_REPORT", "detail": "…"}],
+ "missing_information": [{"item": "On-site verification of the incident", "source": "RULE"},
+   {"item": "Size of the leak", "source": "AI"}],
+ "recommended_verification_actions": [{"action": "Verify the incident on site …", "source": "RULE", "impact_id": null}],
+ "explanation": "Category PIPELINE_LEAKAGE (from incident type). 4 possible impact(s): …",
+ "ai_interpretation": {"status": "SUCCEEDED", "label": "AI-generated interpretation …", "result": {"…": "…"}},
+ "review": {"status": "PENDING_REVIEW", "…": null}, "analyzed_at": "2026-12-17T10:00:00Z"}
+```
+
 ## Run the server
 
 ```bash

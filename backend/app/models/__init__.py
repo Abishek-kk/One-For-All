@@ -7,6 +7,7 @@ from app.models.audit import AuditLog
 from app.models.department import Department
 from app.models.evidence import Evidence
 from app.models.incident import Incident
+from app.models.incident_analysis import IncidentAnalysis
 from app.models.notification import Notification
 from app.models.place import Place
 from app.models.planned_work import PlannedWork
@@ -22,6 +23,7 @@ __all__ = [
     "Department",
     "Evidence",
     "Incident",
+    "IncidentAnalysis",
     "InfrastructureAsset",
     "Notification",
     "Place",

@@ -75,6 +75,12 @@ class Settings(BaseSettings):
     OSM_BBOX: str = "80.22,13.03,80.29,13.09"
     OVERPASS_URL: str = "https://overpass-api.de/api/interpreter"
 
+    # Gemini (incident understanding, Phase 09). Without a key, analysis runs rule-based only.
+    GEMINI_API_KEY: SecretStr | None = None
+    GEMINI_MODEL: str = Field(default="gemini-2.5-flash", pattern=r"^[a-z0-9][a-z0-9.\-]{1,63}$")
+    GEMINI_API_URL: str = "https://generativelanguage.googleapis.com/v1beta"
+    GEMINI_TIMEOUT_SECONDS: float = Field(default=20.0, gt=0, le=120)
+
     LOG_LEVEL: LogLevel = "INFO"
 
     @field_validator("CORS_ORIGINS", mode="before")
@@ -105,7 +111,9 @@ class Settings(BaseSettings):
             raise ValueError("DATABASE_URL must include a host and a database name.")
         return SecretStr(url.render_as_string(hide_password=False))
 
-    @field_validator("FIREBASE_PROJECT_ID", "FIREBASE_CREDENTIALS_PATH", mode="before")
+    @field_validator(
+        "FIREBASE_PROJECT_ID", "FIREBASE_CREDENTIALS_PATH", "GEMINI_API_KEY", mode="before"
+    )
     @classmethod
     def _blank_is_unset(cls, value: object) -> object:
         if isinstance(value, str):
