@@ -18,12 +18,14 @@ from app.models.enums import (
     DepartmentCode,
     ImpactStatus,
     IncidentCategory,
+    IncidentStatus,
     RelationshipBasis,
     RelationshipType,
     ReliabilityStatus,
     RiskLevel,
 )
 from app.schemas.base import InputSchema
+from app.schemas.reports import IncidentOut
 
 Source = Literal["RULE", "AI"]
 
@@ -120,6 +122,10 @@ class VerificationAction(BaseModel):
     action: str
     source: Source
     impact_id: str | None
+    # Why it is recommended and what supports it (absent in analyses stored before these
+    # fields were added).
+    reason: str | None = None
+    evidence: list[str] = Field(default_factory=list)
 
 
 class AIInterpretationOut(BaseModel):
@@ -210,3 +216,52 @@ class AnalysisReviewRequest(InputSchema):
         default=None, description="Required when decision is CORRECTED"
     )
     notes: str | None = Field(default=None, max_length=2000)
+
+
+AnalysisState = Literal["COMPLETED", "PENDING", "FAILED", "NOT_ANALYSED", "RESTRICTED"]
+
+
+class IncidentAnalysisStatus(BaseModel):
+    """GET /intelligence/incidents/{id}/analysis: the incident and its latest analysis visible
+    to the reader, or why there is none yet."""
+
+    incident: IncidentOut
+    state: AnalysisState = Field(
+        description="COMPLETED: `analysis` is set. PENDING: the automatic analysis is running; "
+        "poll again. FAILED: it did not complete. NOT_ANALYSED: none run. RESTRICTED: one "
+        "exists but was built from records outside the reader's access."
+    )
+    message: str
+    analysis: AnalysisResponse | None
+    last_event_at: datetime | None = Field(
+        description="When the analysis was last scheduled, completed or failed"
+    )
+    can_request_analysis: bool = Field(
+        description="Whether the reader may run a new analysis (department or central admins)"
+    )
+    poll_after_seconds: int | None = Field(description="Set while PENDING")
+
+
+class RecentAnalysisItem(BaseModel):
+    incident_id: uuid.UUID
+    incident_number: str
+    title: str
+    department: DepartmentCode
+    incident_status: IncidentStatus
+    state: Literal["COMPLETED", "PENDING"]
+    analysis_id: uuid.UUID | None
+    analysis_status: AnalysisStatus | None
+    ai_status: str | None
+    review_status: AnalysisReviewStatus | None
+    risk_level: RiskLevel | None
+    confidence_level: ConfidenceLevel | None
+    requires_immediate_human_review: bool | None
+    affected_departments: list[str] = Field(
+        description="Primary department first, then departments with a confirmed, potential or "
+        "unverified impact (UNKNOWN impacts are not counted)"
+    )
+    updated_at: datetime
+
+
+class RecentAnalyses(BaseModel):
+    items: list[RecentAnalysisItem]

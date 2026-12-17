@@ -20,7 +20,10 @@ export function QueryView<T>({ query, loadingMessage, children }: QueryViewProps
   }
   if (query.isError) {
     const error = query.error;
-    if (error instanceof ApiError && (error.code === 'not_found' || error.code === 'forbidden')) {
+    if (
+      error instanceof ApiError &&
+      ['not_found', 'forbidden', 'not_configured', 'unauthorized'].includes(error.code)
+    ) {
       return <EmptyState icon={SearchX} title="Not available" message={error.message} />;
     }
     return (

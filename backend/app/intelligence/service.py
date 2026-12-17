@@ -11,6 +11,11 @@ Pipeline (POST /intelligence/incidents/{id}/analyze):
 6. Confidence (heuristic) and risk (rule points).                   deterministic
 7. Store as a new IncidentAnalysis row (history), audit, return.
 
+Each submitted incident is also analysed automatically (`schedule_analysis` /
+`run_scheduled`), after the submission has been answered, from the incident department's view
+of the data. `analysis_state` tells a reader whether that analysis is pending, finished, failed
+or not visible to them; `recent` lists the latest analyses for the dashboard.
+
 The AI interpretation never decides anything: it is reported beside the deterministic result,
 and its category is used only when the rules find none (category_source "AI").
 """
@@ -19,12 +24,12 @@ import hashlib
 import json
 import uuid
 from collections import Counter
-from collections.abc import Sequence
-from datetime import UTC, datetime
-from typing import Any
+from collections.abc import Callable, Sequence
+from datetime import UTC, datetime, timedelta
+from typing import Any, Literal
 
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload, sessionmaker
 
 from app.core.exceptions import ConflictError, NotFoundError, UnprocessableError
 from app.core.logging import get_logger
@@ -32,7 +37,9 @@ from app.core.security import (
     AccessScope,
     AuthenticatedUser,
     Permission,
+    can_access_record,
     ensure_record_access,
+    scope_filter,
 )
 from app.gis.dependencies import Dependency
 from app.intelligence import assessment, cascade
@@ -51,6 +58,7 @@ from app.models.enums import (
     ImpactStatus,
     IncidentCategory,
     ReliabilityStatus,
+    RoleCode,
 )
 from app.schemas.intelligence import AnalysisResult
 from app.services import impact_service, incident_service, reports, urban_state
@@ -58,6 +66,17 @@ from app.services import impact_service, incident_service, reports, urban_state
 logger = get_logger(__name__)
 
 RULE_BASED_ONLY = "RULE_BASED_ONLY"
+
+# Audit actions that track an incident's analysis.
+SCHEDULED = "INCIDENT_ANALYSIS_SCHEDULED"
+ANALYZED = "INCIDENT_ANALYZED"
+FAILED = "INCIDENT_ANALYSIS_FAILED"
+# An automatic analysis not finished after this long is reported as failed (for example, the
+# server restarted while it was running).
+PENDING_TIMEOUT = timedelta(minutes=5)
+# Stands in for "Urban ATC itself" where a user is needed to decide visibility. Never stored:
+# automatic runs record requested_by / actor_id as NULL.
+AUTOMATED_ANALYSIS_ID = uuid.UUID(int=0)
 AI_LABEL = (
     "AI-generated interpretation of the report text only. Not verified; it does not decide "
     "the category, impacts, confidence or risk."
@@ -175,6 +194,35 @@ def analyze(
 ) -> IncidentAnalysis:
     incident = incident_service.get_visible(session, user, incident_id)
     ensure_record_access(user, Permission.SUBMISSION_REVIEW, department_id=incident.department_id)
+    return _run(
+        session,
+        user,
+        incident,
+        requested_by=user.user_id,
+        interpreter=interpreter,
+        dependencies=dependencies,
+        radius_m=radius_m,
+        place_radius_m=place_radius_m,
+        max_depth=max_depth,
+        force_refresh=force_refresh,
+    )
+
+
+def _run(
+    session: Session,
+    user: AuthenticatedUser,
+    incident: Incident,
+    *,
+    requested_by: uuid.UUID | None,
+    interpreter: IncidentInterpreter | None,
+    dependencies: Sequence[Dependency],
+    radius_m: float = 200,
+    place_radius_m: float = 500,
+    max_depth: int = cascade.DEFAULT_MAX_DEPTH,
+    force_refresh: bool = False,
+) -> IncidentAnalysis:
+    """The pipeline itself. `user` decides which records are used (and the visibility the
+    result is stored under); `requested_by` is the person who asked, None when automatic."""
     now = datetime.now(UTC)
 
     first_order = impact_service.potential_impacts(
@@ -319,7 +367,7 @@ def analyze(
     row = IncidentAnalysis(
         id=analysis_id,
         incident_id=incident.id,
-        requested_by=user.user_id,
+        requested_by=requested_by,
         analysis_result=stored,
         model_name=ai["model_name"] if interpretation else RULE_BASED_ONLY,
         analysis_status=AnalysisStatus.COMPLETED
@@ -331,8 +379,8 @@ def analyze(
     session.add(row)
     session.add(
         AuditLog(
-            actor_id=user.user_id,
-            action="INCIDENT_ANALYZED",
+            actor_id=requested_by,
+            action=ANALYZED,
             entity_type=EntityType.INCIDENT,
             entity_id=incident.id,
             new_values={
@@ -341,6 +389,7 @@ def analyze(
                 "ai_status": ai["status"],
                 "risk_level": str(risk["level"]),
                 "confidence_level": str(confidence["level"]),
+                "trigger": "REQUEST" if requested_by else "AUTOMATIC",
             },
         )
     )
@@ -449,14 +498,19 @@ def _actions(
                 "action": "Escalate for immediate human review by the duty officer.",
                 "source": "RULE",
                 "impact_id": None,
+                "reason": risk["explanation"],
+                "evidence": [p["detail"] for p in risk["breakdown"]] + risk["floors_applied"],
             }
         )
-    if record["reliability"]["status"] != ReliabilityStatus.VERIFIED:
+    reliability = record["reliability"]
+    if reliability["status"] != ReliabilityStatus.VERIFIED:
         actions.append(
             {
                 "action": "Verify the incident on site (location, extent, photos).",
                 "source": "RULE",
                 "impact_id": None,
+                "reason": f"The incident report is {reliability['status']}, not verified.",
+                "evidence": list(reliability["reasons"]),
             }
         )
     seen: set[str] = set()
@@ -464,10 +518,24 @@ def _actions(
         action = impact["verification_action"]
         if action and action not in seen:
             seen.add(action)
-            actions.append({"action": action, "source": "RULE", "impact_id": impact["impact_id"]})
+            actions.append(
+                {
+                    "action": action,
+                    "source": "RULE",
+                    "impact_id": impact["impact_id"],
+                    "reason": f"{impact['status']} impact: {impact['explanation']}",
+                    "evidence": list(impact["evidence"]),
+                }
+            )
     if interpretation is not None:
         actions += [
-            {"action": f"Ask the reporter: {q}", "source": "AI", "impact_id": None}
+            {
+                "action": f"Ask the reporter: {q}",
+                "source": "AI",
+                "impact_id": None,
+                "reason": "The AI interpretation found this missing or unclear in the report.",
+                "evidence": [],
+            }
             for q in interpretation.clarification_questions
         ]
     return actions
@@ -591,3 +659,296 @@ def review(
     )
     session.commit()
     return row
+
+
+# --------------------------------------------------------------------- automatic analysis
+
+
+def department_viewer(incident: Incident) -> AuthenticatedUser:
+    """Urban ATC itself, seeing what the incident's department sees: public records and the
+    department's own. Automatic analyses are built, and stored, with this visibility, so the
+    department's staff can read them and nobody outside it sees its restricted records."""
+    department = incident.department
+    return AuthenticatedUser(
+        user_id=AUTOMATED_ANALYSIS_ID,
+        full_name="Urban ATC automatic analysis",
+        email="automatic-analysis@urban-atc.invalid",
+        role=RoleCode.DEPARTMENT_ADMIN,
+        role_name="Automatic analysis",
+        department_id=incident.department_id,
+        department_code=department.code,
+        department_name=department.name,
+        is_active=True,
+    )
+
+
+def mark_scheduled(session: Session, incident_id: uuid.UUID) -> None:
+    """Record that an automatic analysis was queued (readers see it as PENDING)."""
+    session.add(
+        AuditLog(
+            actor_id=None,
+            action=SCHEDULED,
+            entity_type=EntityType.INCIDENT,
+            entity_id=incident_id,
+            new_values={"trigger": "INCIDENT_SUBMITTED"},
+        )
+    )
+    session.commit()
+
+
+def run_scheduled(
+    session_factory: sessionmaker[Session],
+    incident_id: uuid.UUID,
+    *,
+    interpreter: IncidentInterpreter | None,
+    load_dependencies: Callable[[], Sequence[Dependency]],
+) -> IncidentAnalysis | None:
+    """Background task: analyse a newly submitted incident. Uses its own session (the
+    request's is closed by now) and never raises: a failure is logged and audited, and readers
+    then see the analysis as FAILED."""
+    try:
+        with session_factory() as session:
+            incident = incident_service.load(session, incident_id)
+            return _run(
+                session,
+                department_viewer(incident),
+                incident,
+                requested_by=None,
+                interpreter=interpreter,
+                dependencies=load_dependencies(),
+            )
+    except Exception as exc:  # noqa: BLE001 (background task: record, never propagate)
+        logger.exception("Automatic incident analysis failed", extra={"incident": str(incident_id)})
+        _record_failure(session_factory, incident_id, type(exc).__name__)
+        return None
+
+
+def _record_failure(
+    session_factory: sessionmaker[Session], incident_id: uuid.UUID, error: str
+) -> None:
+    try:
+        with session_factory() as session:
+            session.add(
+                AuditLog(
+                    actor_id=None,
+                    action=FAILED,
+                    entity_type=EntityType.INCIDENT,
+                    entity_id=incident_id,
+                    new_values={"error": error},
+                )
+            )
+            session.commit()
+    except Exception:  # noqa: BLE001
+        logger.exception(
+            "Could not record the failed analysis",
+            extra={"incident": str(incident_id)},
+        )
+
+
+# -------------------------------------------------------------- state for the mobile app
+
+AnalysisState = Literal["COMPLETED", "PENDING", "FAILED", "NOT_ANALYSED", "RESTRICTED"]
+
+
+def derive_state(
+    *,
+    has_visible: bool,
+    any_analysis: bool,
+    last_action: str | None,
+    last_at: datetime | None,
+    now: datetime,
+) -> tuple[AnalysisState, str]:
+    """Where the reader's view of an incident's analysis stands. `last_action` / `last_at`:
+    the newest SCHEDULED, ANALYZED or FAILED audit entry for the incident."""
+    if has_visible:
+        return "COMPLETED", "Analysis completed. It is advisory until an administrator reviews it."
+    if last_action == SCHEDULED and last_at is not None:
+        if now - last_at <= PENDING_TIMEOUT:
+            return "PENDING", "Urban ATC is analysing this incident. This takes under a minute."
+        return "FAILED", "The automatic analysis did not finish. It can be run again."
+    if last_action == FAILED:
+        return "FAILED", "The automatic analysis could not be completed. It can be run again."
+    if any_analysis:
+        return (
+            "RESTRICTED",
+            "An analysis exists, but it was built from records outside your access, so it is "
+            "not shown to you.",
+        )
+    return "NOT_ANALYSED", "This incident has not been analysed yet."
+
+
+def can_request_analysis(user: AuthenticatedUser, incident: Incident) -> bool:
+    return user.has_permission(Permission.SUBMISSION_REVIEW) and can_access_record(
+        user, department_id=incident.department_id
+    )
+
+
+def _last_event(session: Session, incident_id: uuid.UUID) -> AuditLog | None:
+    return session.scalars(
+        select(AuditLog)
+        .where(
+            AuditLog.entity_type == EntityType.INCIDENT,
+            AuditLog.entity_id == incident_id,
+            AuditLog.action.in_((SCHEDULED, ANALYZED, FAILED)),
+        )
+        .order_by(AuditLog.id.desc())
+        .limit(1)
+    ).first()
+
+
+def analysis_state(
+    session: Session,
+    user: AuthenticatedUser,
+    incident_id: uuid.UUID,
+    *,
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """The incident (for anyone who may view it: field workers their own reports) and its
+    latest analysis visible to the reader, or why there is none."""
+    incident = incident_service.get_visible(session, user, incident_id)
+    filters = [IncidentAnalysis.incident_id == incident.id]
+    if (clause := _visible(user)) is not None:
+        filters.append(clause)
+    latest = session.scalars(
+        select(IncidentAnalysis)
+        .where(*filters)
+        .order_by(IncidentAnalysis.created_at.desc(), IncidentAnalysis.id)
+        .limit(1)
+    ).first()
+    any_analysis = latest is not None or bool(
+        session.scalar(
+            select(func.count())
+            .select_from(IncidentAnalysis)
+            .where(IncidentAnalysis.incident_id == incident.id)
+        )
+    )
+    event = _last_event(session, incident.id)
+    state, message = derive_state(
+        has_visible=latest is not None,
+        any_analysis=any_analysis,
+        last_action=event.action if event else None,
+        last_at=event.created_at if event else None,
+        now=now or datetime.now(UTC),
+    )
+    return {
+        "incident": incident,
+        "state": state,
+        "message": message,
+        "analysis": latest,
+        "last_event_at": event.created_at if event else None,
+        "can_request_analysis": can_request_analysis(user, incident),
+    }
+
+
+def _completed_item(row: IncidentAnalysis, incident: Incident) -> dict[str, Any]:
+    result = row.analysis_result
+    others = [
+        d["department"]
+        for d in result["affected_departments"]
+        if d["status"] != ImpactStatus.UNKNOWN.value
+    ]
+    departments = [result["primary_department"], *sorted(set(others))]
+    return {
+        "incident_id": incident.id,
+        "incident_number": incident.incident_number,
+        "title": incident.title,
+        "department": incident.department.code,
+        "incident_status": incident.status,
+        "state": "COMPLETED",
+        "analysis_id": row.id,
+        "analysis_status": row.analysis_status,
+        "ai_status": result["ai_interpretation"]["status"],
+        "review_status": row.review_status,
+        "risk_level": result["risk_level"],
+        "confidence_level": result["confidence_level"],
+        "requires_immediate_human_review": result["requires_immediate_human_review"],
+        "affected_departments": departments,
+        "updated_at": row.created_at,
+    }
+
+
+def _pending_item(incident: Incident, scheduled_at: datetime) -> dict[str, Any]:
+    return {
+        "incident_id": incident.id,
+        "incident_number": incident.incident_number,
+        "title": incident.title,
+        "department": incident.department.code,
+        "incident_status": incident.status,
+        "state": "PENDING",
+        "analysis_id": None,
+        "analysis_status": None,
+        "ai_status": None,
+        "review_status": None,
+        "risk_level": None,
+        "confidence_level": None,
+        "requires_immediate_human_review": None,
+        "affected_departments": [],
+        "updated_at": scheduled_at,
+    }
+
+
+def recent(
+    session: Session,
+    user: AuthenticatedUser,
+    *,
+    limit: int,
+    now: datetime | None = None,
+) -> list[dict[str, Any]]:
+    """Newest first: incidents in the reader's scope with an automatic analysis still running,
+    and the latest visible analysis of each analysed incident."""
+    now = now or datetime.now(UTC)
+    in_scope = scope_filter(
+        user, department_column=Incident.department_id, owner_columns=[Incident.reported_by]
+    )
+    filters = [in_scope]
+    if (clause := _visible(user)) is not None:
+        filters.append(clause)
+    ranked = (
+        select(
+            IncidentAnalysis.id.label("analysis_id"),
+            func.row_number()
+            .over(
+                partition_by=IncidentAnalysis.incident_id,
+                order_by=(IncidentAnalysis.created_at.desc(), IncidentAnalysis.id),
+            )
+            .label("position"),
+        )
+        .join(Incident, Incident.id == IncidentAnalysis.incident_id)
+        .where(*filters)
+        .subquery()
+    )
+    completed = session.execute(
+        select(IncidentAnalysis, Incident)
+        .join(ranked, ranked.c.analysis_id == IncidentAnalysis.id)
+        .join(Incident, Incident.id == IncidentAnalysis.incident_id)
+        .options(joinedload(Incident.department))
+        .where(ranked.c.position == 1)
+        .order_by(IncidentAnalysis.created_at.desc(), IncidentAnalysis.id)
+        .limit(limit)
+    ).all()
+
+    # Incidents whose newest analysis event, within the timeout, is still SCHEDULED.
+    last_event = (
+        select(AuditLog.entity_id.label("incident_id"), func.max(AuditLog.id).label("event_id"))
+        .where(
+            AuditLog.entity_type == EntityType.INCIDENT,
+            AuditLog.action.in_((SCHEDULED, ANALYZED, FAILED)),
+            AuditLog.created_at >= now - PENDING_TIMEOUT,
+        )
+        .group_by(AuditLog.entity_id)
+        .subquery()
+    )
+    pending = session.execute(
+        select(Incident, AuditLog.created_at)
+        .join(last_event, last_event.c.incident_id == Incident.id)
+        .join(AuditLog, AuditLog.id == last_event.c.event_id)
+        .options(joinedload(Incident.department))
+        .where(in_scope, AuditLog.action == SCHEDULED)
+        .order_by(AuditLog.created_at.desc())
+        .limit(limit)
+    ).all()
+
+    items = [_pending_item(incident, at) for incident, at in pending]
+    items += [_completed_item(row, incident) for row, incident in completed]
+    items.sort(key=lambda item: item["updated_at"], reverse=True)
+    return items[:limit]

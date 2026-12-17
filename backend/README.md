@@ -967,9 +967,34 @@ scope). It never changes an incident or takes an operational decision.
 | `GET /api/v1/intelligence/incidents/{id}/analyses` | History, newest first |
 | `GET /api/v1/intelligence/analyses/{analysis_id}` | One stored analysis, with the report it used (`sources_used.report`) |
 | `POST /api/v1/intelligence/analyses/{analysis_id}/review` `{"decision": "ACCEPTED" \| "CORRECTED" \| "REJECTED", "corrected_category": "...", "notes": "..."}` | Administrator review of the classification (once; 409 after) |
+| `GET /api/v1/intelligence/incidents/{id}/analysis` | The incident and its latest analysis visible to the reader, with `state` (any role that may view the incident; field workers: their own reports) |
+| `GET /api/v1/intelligence/analyses/recent?limit=10` | Latest analysis of each recent incident in the reader's scope, plus analyses still running (dashboard) |
 
 Code: `app/intelligence/` (`classification.py`, `gemini.py`, `cascade.py`, `assessment.py`,
 `service.py`), table `incident_analyses` (migration 0007).
+
+**Automatic analysis on submission.** `POST /api/v1/incidents` saves the incident, answers
+`201` at once, then analyses it in a FastAPI background task with its own database session
+(`service.run_scheduled`). The run uses the incident department's view of the data (public
+records plus that department's own) and is stored with `requested_by: null` and visibility
+`DEPARTMENT:<incident department>`. Audit entries track it: `INCIDENT_ANALYSIS_SCHEDULED`,
+then `INCIDENT_ANALYZED` or `INCIDENT_ANALYSIS_FAILED` (actor null). A failure never affects
+the saved incident. Set `AUTO_ANALYZE_INCIDENTS=false` to switch it off.
+
+`GET /intelligence/incidents/{id}/analysis` returns `state`:
+
+| `state` | Meaning |
+| --- | --- |
+| `COMPLETED` | `analysis` holds the latest analysis built within the reader's visibility |
+| `PENDING` | Scheduled less than 5 minutes ago and not finished: poll after `poll_after_seconds` |
+| `FAILED` | The automatic run failed, or did not finish within 5 minutes (e.g. server restart) |
+| `NOT_ANALYSED` | No analysis has been run |
+| `RESTRICTED` | An analysis exists but was built from records outside the reader's visibility (e.g. a water field worker reporting for Electricity) |
+
+`can_request_analysis` tells the app whether to offer "Run analysis" (department admins of the
+incident's department and central admins; `POST .../analyze` still enforces it). Each
+recommended action carries `reason` and `evidence` (analyses stored before this change have
+`reason: null`).
 
 **What is AI and what is not.** Gemini only interprets the report text (title, description,
 department, type, severity, situation, location description, whether GPS exists). It receives

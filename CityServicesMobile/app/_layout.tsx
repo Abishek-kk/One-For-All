@@ -24,7 +24,16 @@ export default function RootLayout() {
   const hydrated = useStoresHydrated();
   const signedIn = useIsSignedIn();
   // TEMP DIAG
-  console.log('[diag] root', JSON.stringify({ hydrated, signedIn, auth: useAuthStore.persist.hasHydrated(), app: useAppStore.persist.hasHydrated(), db: useMockDatabase.persist.hasHydrated() }));
+  console.log(
+    '[diag] root',
+    JSON.stringify({
+      hydrated,
+      signedIn,
+      auth: useAuthStore.persist.hasHydrated(),
+      app: useAppStore.persist.hasHydrated(),
+      db: useMockDatabase.persist.hasHydrated(),
+    }),
+  );
 
   useEffect(() => {
     if (hydrated)
@@ -70,6 +79,7 @@ export default function RootLayout() {
             name="incidents/new"
             options={{ ...detailHeader, title: 'Report Incident' }}
           />
+          <Stack.Screen name="incidents/[id]" options={{ ...detailHeader, title: 'Incident' }} />
           <Stack.Screen
             name="verification/index"
             options={{ ...detailHeader, title: 'Verification Requests' }}
@@ -78,10 +88,7 @@ export default function RootLayout() {
             name="verification/[id]"
             options={{ ...detailHeader, title: 'Verification' }}
           />
-          <Stack.Screen
-            name="analysis/[id]"
-            options={{ ...detailHeader, title: 'Impact Analysis' }}
-          />
+          <Stack.Screen name="analysis/[id]" options={{ ...detailHeader, title: 'AI Analysis' }} />
           <Stack.Screen
             name="action-plans/index"
             options={{ ...detailHeader, title: 'Action Plans' }}

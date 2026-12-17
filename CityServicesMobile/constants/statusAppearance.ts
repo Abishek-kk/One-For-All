@@ -1,5 +1,4 @@
 import type { ColorToken } from '@/constants/colors';
-import type { InformationState } from '@/types/analysis';
 import type { AlertLevel } from '@/types/dashboard';
 import type { PlanStatus } from '@/types/plans';
 import type { SubmissionStatus } from '@/types/reports';
@@ -24,12 +23,6 @@ export const verificationStatusAppearance: Record<VerificationStatus, Appearance
   pending: { label: 'Unverified', color: 'warning', subtleColor: 'warningSubtle' },
   verified: { label: 'Verified', color: 'success', subtleColor: 'successSubtle' },
   different: { label: 'Verified · Different', color: 'primary', subtleColor: 'primarySubtle' },
-  unavailable: { label: 'Unavailable', color: 'textSecondary', subtleColor: 'surfaceMuted' },
-};
-
-export const informationStateAppearance: Record<InformationState, Appearance> = {
-  verified: { label: 'Verified', color: 'success', subtleColor: 'successSubtle' },
-  unverified: { label: 'Unverified', color: 'warning', subtleColor: 'warningSubtle' },
   unavailable: { label: 'Unavailable', color: 'textSecondary', subtleColor: 'surfaceMuted' },
 };
 

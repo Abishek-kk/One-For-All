@@ -1,10 +1,11 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { CircleAlert, IdCard, LockKeyhole, LogIn } from 'lucide-react-native';
+import { CircleAlert, IdCard, LockKeyhole, LogIn, Mail } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { Alert, Pressable, StyleSheet, View, type TextInputInstance } from 'react-native';
 
 import { AppButton, AppText, Checkbox } from '@/components/ui';
+import { isServerConfigured } from '@/services/server/config';
 import { useAuthStore } from '@/store/authStore';
 import { theme } from '@/theme';
 import { loginSchema, type LoginFormValues } from '@/utils/schemas';
@@ -71,9 +72,7 @@ export function LoginForm({ employeeIdPreset }: LoginFormProps) {
         name="employeeId"
         render={({ field, fieldState }) => (
           <LoginInput
-            label="Employee ID"
-            icon={IdCard}
-            placeholder="e.g. WM-10482"
+            {...(isServerConfigured ? workEmailInput : employeeIdInput)}
             value={field.value}
             onChangeText={(value) => {
               field.onChange(value);
@@ -82,10 +81,7 @@ export function LoginForm({ employeeIdPreset }: LoginFormProps) {
             onBlur={field.onBlur}
             error={fieldState.error?.message}
             editable={!isSubmitting}
-            autoCapitalize="characters"
             autoCorrect={false}
-            autoComplete="username"
-            textContentType="username"
             returnKeyType="next"
             submitBehavior="submit"
             onSubmitEditing={() => passwordRef.current?.focus()}
@@ -160,6 +156,26 @@ export function LoginForm({ employeeIdPreset }: LoginFormProps) {
     </View>
   );
 }
+
+const employeeIdInput = {
+  label: 'Employee ID',
+  icon: IdCard,
+  placeholder: 'e.g. WM-10482',
+  autoCapitalize: 'characters',
+  autoComplete: 'username',
+  textContentType: 'username',
+} as const;
+
+/** Connected to the Urban ATC server: Firebase sign-in with the work email. */
+const workEmailInput = {
+  label: 'Work Email',
+  icon: Mail,
+  placeholder: 'name@city.gov.in',
+  autoCapitalize: 'none',
+  autoComplete: 'email',
+  textContentType: 'emailAddress',
+  keyboardType: 'email-address',
+} as const;
 
 const styles = StyleSheet.create({
   form: {

@@ -1,17 +1,24 @@
 """Incident intelligence: AI-assisted understanding and rule-based cascading impact analysis.
 
-Department and central administrators only (SUBMISSION_REVIEW), within their scope. Results are
-advisory: nothing here changes an incident, closes a road or takes any operational decision.
+Running, reviewing and browsing analyses: department and central administrators
+(SUBMISSION_REVIEW), within their scope. Reading an incident's latest analysis, and the recent
+list: anyone who may view the incident (field workers: their own reports), limited to analyses
+built within their own visibility. Every submitted incident is also analysed automatically.
+Results are advisory: nothing here changes an incident, closes a road or takes any operational
+decision.
 """
 
 import uuid
+from functools import partial
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Query, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request, status
+from sqlalchemy.orm import Session
 
 from app.api.v1.endpoints.auth import AUTH_RESPONSES
-from app.api.v1.endpoints.urban_state import Dependencies
-from app.auth.dependencies import require_permissions
+from app.api.v1.endpoints.urban_state import Dependencies, get_dependencies
+from app.auth.dependencies import CurrentUser, require_permissions
+from app.core.logging import get_logger
 from app.core.security import AuthenticatedUser, Permission
 from app.db.session import DbSession
 from app.intelligence import cascade, service
@@ -24,7 +31,13 @@ from app.schemas.intelligence import (
     AnalysisResponse,
     AnalysisReviewRequest,
     AnalysisSummary,
+    IncidentAnalysisStatus,
+    RecentAnalyses,
 )
+from app.schemas.reports import IncidentOut
+
+logger = get_logger(__name__)
+POLL_AFTER_SECONDS = 5
 
 router = APIRouter(
     prefix="/intelligence",
@@ -135,6 +148,40 @@ def analysis_history(
     return AnalysisHistory(items=items, total=total, limit=limit, offset=offset)
 
 
+@router.get(
+    "/incidents/{incident_id}/analysis",
+    summary="The incident and its latest analysis, or whether one is still running",
+    description="For anyone who may view the incident (field workers: their own reports). "
+    "Only analyses built within the reader's own visibility are returned. While the automatic "
+    "analysis of a new incident runs, `state` is PENDING: poll again after "
+    "`poll_after_seconds`.",
+)
+def incident_analysis(
+    incident_id: uuid.UUID, user: CurrentUser, session: DbSession
+) -> IncidentAnalysisStatus:
+    state = service.analysis_state(session, user, incident_id)
+    return IncidentAnalysisStatus.model_validate(
+        {
+            **state,
+            "incident": IncidentOut.model_validate(state["incident"]),
+            "analysis": to_response(state["analysis"]) if state["analysis"] else None,
+            "poll_after_seconds": POLL_AFTER_SECONDS if state["state"] == "PENDING" else None,
+        }
+    )
+
+
+@router.get(
+    "/analyses/recent",
+    summary="Recently analysed incidents you can see, and analyses still running",
+)
+def recent_analyses(
+    user: CurrentUser,
+    session: DbSession,
+    limit: Annotated[int, Query(ge=1, le=50)] = 10,
+) -> RecentAnalyses:
+    return RecentAnalyses.model_validate({"items": service.recent(session, user, limit=limit)})
+
+
 @router.get("/analyses/{analysis_id}", summary="One stored analysis with the report it used")
 def get_analysis(analysis_id: uuid.UUID, user: Reviewer, session: DbSession) -> AnalysisResponse:
     return to_response(service.get_analysis(session, user, analysis_id))
@@ -159,3 +206,29 @@ def review_analysis(
         notes=body.notes,
     )
     return to_response(row)
+
+
+def schedule_analysis(
+    request: Request, background: BackgroundTasks, session: Session, incident_id: uuid.UUID
+) -> bool:
+    """Queue the automatic analysis of a just-submitted incident. It runs after the response
+    has been sent, so the submission is never held up; a failure here never fails the
+    submission either (the incident is already saved)."""
+    settings = request.app.state.settings
+    database = request.app.state.database
+    if not settings.AUTO_ANALYZE_INCIDENTS or database is None:
+        return False
+    try:
+        service.mark_scheduled(session, incident_id)
+    except Exception:  # noqa: BLE001 (the incident is saved; analysis can be requested later)
+        logger.exception("Could not schedule the incident analysis")
+        session.rollback()
+        return False
+    background.add_task(
+        service.run_scheduled,
+        database.session_factory,
+        incident_id,
+        interpreter=request.app.state.incident_interpreter,
+        load_dependencies=partial(get_dependencies, settings),
+    )
+    return True

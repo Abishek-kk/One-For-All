@@ -1,6 +1,9 @@
 """Incident analysis against real PostgreSQL + PostGIS (Firebase and Gemini mocked)."""
 
+import uuid
 from collections.abc import Iterator
+from contextlib import nullcontext
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -8,17 +11,25 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.v1.endpoints import intelligence as intelligence_endpoint
 from app.api.v1.endpoints.intelligence import get_interpreter
 from app.api.v1.endpoints.urban_state import get_dependencies
 from app.auth.firebase import VerifiedToken
 from app.core.config import Settings
 from app.db.session import get_db
 from app.gis.dependencies import Dependency
+from app.intelligence import service
 from app.intelligence.gemini import IncidentInterpretation, InterpreterUnavailableError
 from app.main import create_app
 from app.models import AuditLog, IncidentAnalysis, User
 from tests.auth_helpers import FakeTokenVerifier
-from tests.integration.test_urban_state import city, configured, people  # noqa: F401
+from tests.integration.test_urban_state import (  # noqa: F401
+    TRF_LAT,
+    TRF_LON,
+    city,
+    configured,
+    people,
+)
 
 pytestmark = pytest.mark.integration
 
@@ -143,3 +154,139 @@ def test_review_and_access(api: TestClient, city: dict[str, Any]) -> None:  # no
     assert call(api, "worker", "POST", f"/incidents/{leak.id}/analyze").status_code == 403
     missing = "00000000-0000-4000-8000-00000000abcd"
     assert call(api, "central", "POST", f"/incidents/{missing}/analyze").status_code == 404
+
+
+# ------------------------------------------------- automatic analysis and the mobile views
+
+
+@pytest.fixture
+def background(
+    api: TestClient,
+    session: Session,
+    configured: list[Dependency],  # noqa: F811
+    gemini: FakeGemini,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Run the automatic analysis (TestClient runs background tasks before returning) with
+    the test's session, dependency configuration and Gemini fake."""
+    state = api.app.state  # type: ignore[attr-defined]
+    database = SimpleNamespace(
+        session_factory=lambda: nullcontext(session), dispose=lambda: None, ping=lambda: None
+    )
+    monkeypatch.setattr(state, "database", database)
+    monkeypatch.setattr(state, "incident_interpreter", gemini)
+    monkeypatch.setattr(intelligence_endpoint, "get_dependencies", lambda settings: configured)
+
+
+def submit(api: TestClient, who: str, department: str) -> Any:
+    response = api.post(
+        "/api/v1/incidents",
+        headers={"Authorization": f"Bearer {who}"},
+        json={
+            "title": "Pipe burst next to the transformer",
+            "description": "Water is leaking onto the road beside the transformer.",
+            "department": department,
+            "incident_type": "WATER_PIPELINE_LEAKAGE",
+            "severity": "high",
+            "situation": "ongoing",
+            "latitude": TRF_LAT,
+            "longitude": TRF_LON + 0.00005,
+        },
+    )
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+@pytest.mark.usefixtures("background")
+def test_submitted_incident_is_analysed_automatically(
+    api: TestClient, session: Session, gemini: FakeGemini
+) -> None:
+    incident = submit(api, "worker", "WATER")
+    assert gemini.calls == 1
+
+    view = call(api, "worker", "GET", f"/incidents/{incident['id']}/analysis")
+    assert view.status_code == 200, view.text
+    body = view.json()
+    assert body["state"] == "COMPLETED"
+    assert body["incident"]["incident_number"] == incident["incident_number"]
+    assert body["can_request_analysis"] is False  # field workers read, admins re-run
+    analysis = body["analysis"]
+    assert analysis["requested_by"] is None  # automatic
+    assert analysis["analysis_status"] == "COMPLETED"
+    assert analysis["review"]["status"] == "PENDING_REVIEW"
+    for action in analysis["recommended_verification_actions"]:
+        assert action["reason"]
+
+    actions = [
+        row.action
+        for row in session.scalars(
+            select(AuditLog)
+            .where(
+                AuditLog.entity_id == uuid.UUID(incident["id"]),
+                AuditLog.action.like("INCIDENT_ANAL%"),
+            )
+            .order_by(AuditLog.id)
+        )
+    ]
+    assert actions == [service.SCHEDULED, service.ANALYZED]
+
+    admin_view = call(api, "water_admin", "GET", f"/incidents/{incident['id']}/analysis").json()
+    assert admin_view["analysis"]["analysis_id"] == analysis["analysis_id"]
+    assert admin_view["can_request_analysis"] is True
+
+    recent = call(api, "worker", "GET", "/analyses/recent").json()["items"]
+    assert [item["incident_id"] for item in recent] == [incident["id"]]
+    assert recent[0]["state"] == "COMPLETED"
+    assert recent[0]["affected_departments"][0] == "WATER"
+    assert call(api, "other_worker", "GET", "/analyses/recent").json()["items"] == []
+    other = call(api, "other_worker", "GET", f"/incidents/{incident['id']}/analysis")
+    assert other.status_code == 403
+
+
+@pytest.mark.usefixtures("background")
+def test_analysis_from_another_departments_records_is_not_shown(api: TestClient) -> None:
+    # A water field worker reports for Electricity: the automatic analysis uses Electricity's
+    # records, so the reporter is told it exists but does not see it.
+    incident = submit(api, "worker", "ELECTRICITY")
+    worker_view = call(api, "worker", "GET", f"/incidents/{incident['id']}/analysis").json()
+    assert worker_view["state"] == "RESTRICTED"
+    assert worker_view["analysis"] is None
+    power_view = call(api, "power_admin", "GET", f"/incidents/{incident['id']}/analysis").json()
+    assert power_view["state"] == "COMPLETED"
+    water_admin = call(api, "water_admin", "GET", f"/incidents/{incident['id']}/analysis")
+    assert water_admin.status_code == 403
+
+
+@pytest.mark.usefixtures("background")
+def test_failed_automatic_analysis_can_be_run_again(
+    api: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(settings: Any) -> list[Dependency]:
+        raise ValueError("invalid dependency file")
+
+    monkeypatch.setattr(intelligence_endpoint, "get_dependencies", broken)
+    incident = submit(api, "worker", "WATER")  # still accepted
+    path = f"/incidents/{incident['id']}/analysis"
+    failed = call(api, "worker", "GET", path).json()
+    assert failed["state"] == "FAILED"
+    assert failed["analysis"] is None
+    assert (
+        call(api, "water_admin", "POST", f"/incidents/{incident['id']}/analyze").status_code == 201
+    )
+    assert call(api, "worker", "GET", path).json()["state"] == "COMPLETED"
+
+
+def test_pending_and_not_analysed_states(
+    api: TestClient,
+    session: Session,
+    city: dict[str, Any],  # noqa: F811
+) -> None:
+    leak = city["leak"]  # reported by "worker", never analysed
+    path = f"/incidents/{leak.id}/analysis"
+    assert call(api, "worker", "GET", path).json()["state"] == "NOT_ANALYSED"
+    service.mark_scheduled(session, leak.id)
+    pending = call(api, "worker", "GET", path).json()
+    assert pending["state"] == "PENDING"
+    assert pending["poll_after_seconds"] == intelligence_endpoint.POLL_AFTER_SECONDS
+    items = call(api, "worker", "GET", "/analyses/recent").json()["items"]
+    assert [(item["incident_id"], item["state"]) for item in items] == [(str(leak.id), "PENDING")]

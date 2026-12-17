@@ -9,7 +9,8 @@ import type { DashboardSummary } from '@/types/dashboard';
 import type { EvidenceRecord, ReportEvidence } from '@/types/evidence';
 import type { HistoryEvent } from '@/types/history';
 import type { ActionPlan, PlanStatus, TechnicianPlanView } from '@/types/plans';
-import type { Submission } from '@/types/reports';
+import type { ServerIncident } from '@/types/intelligence';
+import type { IncidentInput, IncidentSubmission, Submission } from '@/types/reports';
 import type { Task, TaskUpdate } from '@/types/tasks';
 import type { Technician } from '@/types/technician';
 import type { VerificationRequest, VerificationStatus } from '@/types/verification';
@@ -162,6 +163,47 @@ function toEvidenceRecord(
     photos: evidence.photos.map((photo) => ({ url: photo.uri, capturedAt: photo.capturedAt })),
   };
 }
+
+function incidentSubmission(
+  technician: Technician,
+  input: IncidentInput,
+  evidence: ReportEvidence,
+  id: string,
+  serverIncidentId: string | null = null,
+): IncidentSubmission {
+  return {
+    ...input,
+    type: 'incident',
+    id,
+    serverIncidentId,
+    technicianId: technician.employeeId,
+    submittedAt: nowIso(),
+    status: 'submitted',
+    statusNote: null,
+    evidence: toEvidenceRecord(id, technician, input.department, evidence),
+    photoCount: evidence.photos.length,
+  };
+}
+
+/** Keep a report the Urban ATC server accepted in the on-device list, under the server's
+ * incident number, so My Reports and History can open its analysis. */
+export async function keepServerIncident(
+  technician: Technician,
+  input: IncidentInput,
+  evidence: ReportEvidence,
+  incident: ServerIncident,
+): Promise<Submission> {
+  await whenDatabaseReady();
+  return saveSubmission(
+    incidentSubmission(technician, input, evidence, incident.incident_number, incident.id),
+  );
+}
+
+const serverOnly = () =>
+  new ApiError(
+    'not_configured',
+    'AI analysis runs on the Urban ATC server, and this demo build is not connected to it.',
+  );
 
 function saveSubmission(submission: Submission) {
   useMockDatabase.setState((state) => ({ submissions: [submission, ...state.submissions] }));
@@ -426,15 +468,16 @@ export const mockApi: UrbanAtcApi = {
     },
   },
 
-  analysis: {
-    async get(technician, analysisId) {
-      await ready();
-      const analysis = db().analyses.find((item) => item.id === analysisId);
-      const plan = db().plans.find((item) => item.analysisId === analysisId);
-      if (!analysis || !plan || !plan.departments.includes(technician.department)) {
-        throw new ApiError('not_found', 'This analysis is not available to your department.');
-      }
-      return analysis;
+  // AI analysis only ever comes from the Urban ATC server; the demo never invents one.
+  intelligence: {
+    async getIncidentAnalysis() {
+      throw serverOnly();
+    },
+    async requestAnalysis() {
+      throw serverOnly();
+    },
+    async listRecent() {
+      throw serverOnly();
     },
   },
 
@@ -505,18 +548,9 @@ export const mockApi: UrbanAtcApi = {
       if (!evidence.location) {
         throw new ApiError('invalid_state', 'A GPS location is required for incident reports.');
       }
-      const id = generateReportId('INC');
-      return saveSubmission({
-        ...input,
-        type: 'incident',
-        id,
-        technicianId: technician.employeeId,
-        submittedAt: nowIso(),
-        status: 'submitted',
-        statusNote: null,
-        evidence: toEvidenceRecord(id, technician, input.department, evidence),
-        photoCount: evidence.photos.length,
-      });
+      return saveSubmission(
+        incidentSubmission(technician, input, evidence, generateReportId('INC')),
+      );
     },
   },
 

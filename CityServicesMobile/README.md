@@ -4,9 +4,10 @@ Field app for onsite technicians in Water Management, Roads & Traffic, Electrici
 Waste Management. Built with Expo (SDK 58), TypeScript, Expo Router, React Hook Form + Zod,
 Zustand and TanStack Query.
 
-> **Frontend only, sample data.** There is no backend yet. All data comes from a local mock
-> service and is labelled as sample data in the app. The impact analysis screen shows written
-> sample content, not AI output.
+> **Demo data, with an optional server connection.** By default all data comes from a local
+> mock service and is labelled as sample data. AI analysis is never mocked: without the Urban
+> ATC server it is shown as unavailable. Connect the server (below) for real sign-in, incident
+> reports and AI analysis.
 
 ## Getting started
 
@@ -50,27 +51,50 @@ app/                     Expo Router routes
   task-details/[id]/     Task details and the progress / obstacle / assistance / completion form
   verification/          Verification requests and response form
   action-plans/          Coordinated action plans (view and acknowledge only)
-  analysis/[id].tsx      Impact analysis (sample content)
+  incidents/[id].tsx     Incident details with its AI Impact Analysis (server incidents)
+  analysis/[id].tsx      Full Urban ATC AI analysis of an incident (server data only)
   notification-details/  Notification detail
   history/               Work history and submitted reports
 components/              UI primitives (ui/), shared pieces (common/) and per-module components
 constants/               Design tokens, categories, departments, option lists, translations
 hooks/                   queries.ts (TanStack Query hooks) and form, photo and location hooks
 services/
-  api.ts                 UrbanAtcApi interface: the contract a real backend will implement
+  api.ts                 UrbanAtcApi interface; mock, or mock + server when configured
   mock/                  Mock implementation, sample seed data and local persistence
+  server/                Urban ATC server: config, Firebase REST sign-in, authenticated client
 store/                   authStore (session) and appStore (language, notification settings)
 types/                   Domain types
 utils/                   Zod schemas, validation, date and link helpers
 ```
 
-## Connecting a backend later
+## Connecting the Urban ATC server (AI analysis)
 
-Screens never call the mock directly. They use the hooks in `hooks/queries.ts`, which call
-`api` from `services/api.ts`. To connect Firebase / FastAPI, implement `UrbanAtcApi` and
-point the `api` export at it. Access rules in the mock (own tasks only,
+Create `CityServicesMobile/.env.local` (git-ignored; see `.env.example`) and restart Expo:
+
+```dotenv
+EXPO_PUBLIC_API_URL=http://192.168.1.20:8000      # the FastAPI server, reachable from the phone
+EXPO_PUBLIC_FIREBASE_API_KEY=<Firebase Web API key>  # same Firebase project as the server
+```
+
+With both set (`services/server/config.ts`):
+
+- **Sign-in** uses the work email and password (Firebase Authentication REST API), then
+  `GET /api/v1/users/me`. Only provisioned server accounts with a department can sign in. The ID
+  token is refreshed before it expires and on `401 token_expired`; a session that can no longer
+  be refreshed signs out. "Remember me" keeps the session and its tokens on the device.
+- **Incident reports** go to `POST /api/v1/incidents`. The server analyses each one in the
+  background. Photos stay on the device (the server has no photo upload yet).
+- **AI analysis**: the dashboard section "Urban ATC AI Intelligence"
+  (`GET /api/v1/intelligence/analyses/recent`), the submission confirmation and the incident
+  details screen (`GET /api/v1/intelligence/incidents/{id}/analysis`, polled while `PENDING`),
+  and the full analysis screen. Department admins get "Run analysis"
+  (`POST /api/v1/intelligence/incidents/{id}/analyze`).
+- Tasks, verification, action plans, notifications and history still use on-device data.
+
+Screens never call the mock or the server directly. They use the hooks in `hooks/queries.ts`,
+which call `api` from `services/api.ts`. Access rules in the mock (own tasks only,
 department-scoped plans and verifications, redacted instructions for other departments) must
-also be enforced by the server.
+also be enforced by the server when those modules move to it.
 
 ## Conventions
 

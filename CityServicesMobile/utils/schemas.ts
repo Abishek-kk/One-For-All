@@ -8,6 +8,7 @@ import {
   INCIDENT_DESCRIPTION_MAX_LENGTH,
   INCIDENT_TITLE_MAX_LENGTH,
 } from '@/constants/incidentOptions';
+import { isServerConfigured } from '@/services/server/config';
 
 const departmentValues = [
   'Water Management',
@@ -30,12 +31,21 @@ const description = requiredText('Describe the work or issue.', INCIDENT_DESCRIP
 
 // ----------------------------------------------------------------- Login
 
+const employeeId = z
+  .string()
+  .trim()
+  .min(1, 'Enter your Employee ID.')
+  .regex(/^[A-Za-z]{2}-\d{5}$/, 'Use the format shown on your ID card, e.g. WM-10482.');
+
+/** Connected to the Urban ATC server, staff sign in to Firebase with their work email. */
+const workEmail = z
+  .string()
+  .trim()
+  .min(1, 'Enter your work email.')
+  .regex(/^[^@\s]+@[^@\s]+\.[^@\s]+$/, 'Enter a valid work email, e.g. name@city.gov.in.');
+
 export const loginSchema = z.object({
-  employeeId: z
-    .string()
-    .trim()
-    .min(1, 'Enter your Employee ID.')
-    .regex(/^[A-Za-z]{2}-\d{5}$/, 'Use the format shown on your ID card, e.g. WM-10482.'),
+  employeeId: isServerConfigured ? workEmail : employeeId,
   password: z
     .string()
     .min(1, 'Enter your password.')

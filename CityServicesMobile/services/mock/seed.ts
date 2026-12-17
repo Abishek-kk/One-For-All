@@ -3,7 +3,6 @@
  * Dates are generated relative to `now` so the demo always looks current.
  * Replace the mock API (services/mock/mockApi.ts) to drop this file entirely.
  */
-import type { ImpactAnalysis } from '@/types/analysis';
 import type { UrbanAlert } from '@/types/dashboard';
 import type { Department } from '@/types/department';
 import type { HistoryEvent } from '@/types/history';
@@ -59,7 +58,6 @@ export const sampleTechnicians: Technician[] = [
 
 export interface SeedData {
   plans: ActionPlan[];
-  analyses: ImpactAnalysis[];
   tasks: Task[];
   verifications: VerificationRequest[];
   notifications: AppNotification[];
@@ -124,7 +122,6 @@ export function createSeed(now: Date = new Date()): SeedData {
       title: 'Water main burst, Market Road',
       incidentId: 'INC-3107',
       incidentTitle: 'Burst 300 mm water main near Junction 5',
-      analysisId: 'ANL-3107',
       status: 'under_execution',
       history: [
         {
@@ -248,7 +245,6 @@ export function createSeed(now: Date = new Date()): SeedData {
       title: 'Transformer replacement, Lakeview Substation',
       incidentId: 'PLN-3112',
       incidentTitle: 'Planned replacement of 500 kVA transformer TX-21',
-      analysisId: 'ANL-3112',
       status: 'modified',
       history: [
         {
@@ -336,7 +332,6 @@ export function createSeed(now: Date = new Date()): SeedData {
       title: 'Night resurfacing, Ring Road Sector 4',
       incidentId: 'PLN-3120',
       incidentTitle: 'Planned resurfacing of 1.2 km of Ring Road',
-      analysisId: 'ANL-3120',
       status: 'awaiting_approval',
       history: [
         {
@@ -402,7 +397,6 @@ export function createSeed(now: Date = new Date()): SeedData {
       title: 'Garbage overflow and drain blockage, Green Park',
       incidentId: 'INC-3095',
       incidentTitle: 'Overflowing bins blocking storm drain D-41',
-      analysisId: null,
       status: 'completed',
       history: [
         {
@@ -453,7 +447,6 @@ export function createSeed(now: Date = new Date()): SeedData {
       title: 'Underground cable fault, Station Road',
       incidentId: 'INC-3125',
       incidentTitle: 'LT cable fault causing outage on Station Road',
-      analysisId: null,
       status: 'approved',
       history: [
         {
@@ -502,7 +495,6 @@ export function createSeed(now: Date = new Date()): SeedData {
       title: 'Speed table installation, School Lane',
       incidentId: 'PLN-3130',
       incidentTitle: 'Planned installation of two speed tables',
-      analysisId: null,
       status: 'rejected',
       history: [
         {
@@ -538,153 +530,6 @@ export function createSeed(now: Date = new Date()): SeedData {
       safety: ['Night work lighting and reflective barriers.'],
       generatedAt: iso(-48),
       version: 1,
-    },
-  ];
-
-  // ------------------------------------------------------------ Analyses
-  const analyses: ImpactAnalysis[] = [
-    {
-      id: 'ANL-3107',
-      incidentId: 'INC-3107',
-      incidentTitle: 'Burst 300 mm water main near Junction 5',
-      isSample: true,
-      summary:
-        'A 300 mm main has burst under the eastbound lane of Market Road. Water is pooling across both lanes and undermining the road edge. Repair needs excavation close to a street lighting circuit and a gas line whose position is not confirmed.',
-      confidence: { level: 'medium', score: 64, note: 'Two key utility positions are unverified.' },
-      sources: [
-        { name: 'Field report INC-3107 (photos, GPS)', timestamp: iso(-6.5), state: 'verified' },
-        { name: 'Water network GIS layer', timestamp: iso(-24 * 400), state: 'unverified' },
-        { name: 'Street lighting asset register', timestamp: iso(-24 * 90), state: 'verified' },
-        { name: 'Gas utility records', timestamp: iso(-24 * 900), state: 'unavailable' },
-        { name: 'Traffic sensor, Junction 5', timestamp: iso(-0.2), state: 'verified' },
-      ],
-      affectedDepartments: [
-        { department: 'Water Management', reason: 'Supply loss to Blocks A–D during repair.' },
-        { department: 'Roads & Traffic', reason: 'Lane closure and road edge damage.' },
-        { department: 'Electricity', reason: 'Lighting circuit SL-14 runs beside the trench.' },
-        {
-          department: 'Waste Management',
-          reason: 'Collection route W-7 passes through the closure.',
-        },
-      ],
-      nearbyInfrastructure: [
-        { name: 'Valve V-112', distance: '40 m west', state: 'verified' },
-        { name: 'Valve V-115', distance: '12 m east (recorded)', state: 'unverified' },
-        { name: 'Street lighting circuit SL-14', distance: '1.5 m', state: 'verified' },
-        { name: 'Gas distribution line', distance: 'Unknown', state: 'unavailable' },
-        { name: 'Storm drain D-17', distance: '25 m south', state: 'verified' },
-      ],
-      cascadingImpacts: [
-        {
-          description: 'Road edge collapse if water is not stopped within 2 hours.',
-          likelihood: 'likely',
-        },
-        {
-          description: 'Evening traffic queue on Station Road during diversion.',
-          likelihood: 'likely',
-        },
-        {
-          description: 'Low pressure in Ward 11 if V-115 does not close fully.',
-          likelihood: 'possible',
-        },
-      ],
-      safetyConcerns: [
-        'Live lighting cable within 1.5 m of the excavation.',
-        'Unknown gas line position.',
-        'Pedestrians walking through standing water at night.',
-      ],
-      unknowns: [
-        {
-          description: 'Exact position of valve V-115 (GIS and 2021 survey disagree by ~8 m).',
-          kind: 'conflicting',
-        },
-        { description: 'Gas line depth and route under Market Road.', kind: 'unknown' },
-      ],
-      nextSteps: [
-        'Verify V-115 position on site before isolation (request VR-7101).',
-        'Confirm the LT cable route with Electricity (request VR-7301).',
-        'Proceed with excavation only after SL-14 is isolated.',
-      ],
-      generatedAt: iso(-6),
-    },
-    {
-      id: 'ANL-3112',
-      incidentId: 'PLN-3112',
-      incidentTitle: 'Planned replacement of 500 kVA transformer TX-21',
-      isSample: true,
-      summary:
-        'Replacing TX-21 needs a 6-hour outage of feeder F-9, which also powers Lakeview Pump Station 3. Without preparation, about 3,000 households would lose water pressure.',
-      confidence: {
-        level: 'high',
-        score: 82,
-        note: 'Asset data is recent; reservoir telemetry is offline.',
-      },
-      sources: [
-        { name: 'Planned work report PLN-3112', timestamp: iso(-31), state: 'verified' },
-        { name: 'Feeder F-9 single-line diagram', timestamp: iso(-24 * 60), state: 'verified' },
-        { name: 'Lakeview reservoir telemetry', timestamp: iso(-50), state: 'unavailable' },
-      ],
-      affectedDepartments: [
-        { department: 'Electricity', reason: 'Feeder F-9 shutdown.' },
-        { department: 'Water Management', reason: 'Pump Station 3 loses mains power.' },
-      ],
-      nearbyInfrastructure: [
-        { name: 'Pump Station 3', distance: '350 m', state: 'verified' },
-        { name: 'Lakeview reservoir level gauge', distance: '400 m', state: 'unverified' },
-      ],
-      cascadingImpacts: [
-        {
-          description: 'Low water pressure in Sector 9 if the reservoir is not pre-filled.',
-          likelihood: 'likely',
-        },
-      ],
-      safetyConcerns: ['Generator changeover under load.'],
-      unknowns: [
-        { description: 'Current reservoir level (telemetry offline for 2 days).', kind: 'unknown' },
-      ],
-      nextSteps: [
-        'Read the reservoir gauge on site (request VR-7102).',
-        'Schedule the work outside peak demand (06:00 Sunday proposed).',
-      ],
-      generatedAt: iso(-29),
-    },
-    {
-      id: 'ANL-3120',
-      incidentId: 'PLN-3120',
-      incidentTitle: 'Planned resurfacing of 1.2 km of Ring Road',
-      isSample: true,
-      summary:
-        'Resurfacing raises the road level by about 40 mm. Six valve chamber covers and the evening waste collection on Ring Road are affected.',
-      confidence: {
-        level: 'medium',
-        score: 58,
-        note: 'Number of chambers on the stretch is unconfirmed.',
-      },
-      sources: [
-        { name: 'Planned work report PLN-3120', timestamp: iso(-9), state: 'verified' },
-        { name: 'Road asset survey', timestamp: iso(-24 * 500), state: 'unverified' },
-      ],
-      affectedDepartments: [
-        { department: 'Roads & Traffic', reason: 'Night lane closures.' },
-        { department: 'Water Management', reason: 'Valve chamber covers must be raised.' },
-        { department: 'Waste Management', reason: 'Collection must finish before 20:00.' },
-      ],
-      nearbyInfrastructure: [
-        { name: 'Valve chambers (6 recorded)', distance: 'Along the stretch', state: 'unverified' },
-      ],
-      cascadingImpacts: [
-        {
-          description: 'Buried chamber covers if not raised the same night.',
-          likelihood: 'possible',
-        },
-      ],
-      safetyConcerns: ['Hot asphalt near crews raising chamber covers.'],
-      unknowns: [{ description: 'Manhole and chamber count on km 3.2–4.4.', kind: 'unknown' }],
-      nextSteps: [
-        'Count chambers on site (request VR-7202).',
-        'Await approval before scheduling crews.',
-      ],
-      generatedAt: iso(-8),
     },
   ];
 
@@ -1396,5 +1241,5 @@ export function createSeed(now: Date = new Date()): SeedData {
     },
   ];
 
-  return { plans, analyses, tasks, verifications, notifications, history, submissions, alerts };
+  return { plans, tasks, verifications, notifications, history, submissions, alerts };
 }

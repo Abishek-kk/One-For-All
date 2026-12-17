@@ -20,8 +20,9 @@ import {
   WorkSummary,
   type QuickAction,
 } from '@/components/dashboard';
+import { AiIntelligenceSection } from '@/components/intelligence';
 import { ScreenContainer } from '@/components/layout';
-import { useDashboardSummary } from '@/hooks/queries';
+import { useDashboardSummary, useRecentAnalyses } from '@/hooks/queries';
 import { useTechnician } from '@/hooks/useTechnician';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useAppStore } from '@/store/appStore';
@@ -42,6 +43,7 @@ export default function HomeScreen() {
   const photoUri = useAppStore((state) => state.profilePhotoUri);
   const { t, departmentName } = useTranslation();
   const summary = useDashboardSummary();
+  const recentAnalyses = useRecentAnalyses();
 
   const quickActions: QuickAction[] = useMemo(
     () => [
@@ -107,7 +109,10 @@ export default function HomeScreen() {
       refreshControl={
         <RefreshControl
           refreshing={summary.isRefetching}
-          onRefresh={() => void summary.refetch()}
+          onRefresh={() => {
+            void summary.refetch();
+            void recentAnalyses.refetch();
+          }}
           tintColor={theme.colors.primary}
           colors={[theme.colors.primary]}
         />
@@ -125,6 +130,7 @@ export default function HomeScreen() {
       }
       contentStyle={styles.content}
     >
+      <AiIntelligenceSection query={recentAnalyses} />
       <SampleDataNotice />
       <QueryView query={summary} loadingMessage="Loading your dashboard…">
         {(data) => (

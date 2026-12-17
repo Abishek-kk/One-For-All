@@ -7,6 +7,7 @@ import { LoginForm } from '@/components/auth/LoginForm';
 import { AppLogo } from '@/components/common';
 import { ScreenContainer } from '@/components/layout';
 import { AppText } from '@/components/ui';
+import { isServerConfigured } from '@/services/server/config';
 import { theme } from '@/theme';
 
 export default function LoginScreen() {
@@ -36,9 +37,11 @@ export default function LoginScreen() {
 
       <LoginForm employeeIdPreset={preset} />
 
-      <View style={styles.demo}>
-        <DemoAccounts onSelect={(employeeId) => setPreset({ employeeId, key: Date.now() })} />
-      </View>
+      {isServerConfigured ? null : (
+        <View style={styles.demo}>
+          <DemoAccounts onSelect={(employeeId) => setPreset({ employeeId, key: Date.now() })} />
+        </View>
+      )}
 
       <View style={styles.footer}>
         <View style={styles.footerTitle}>

@@ -26,6 +26,8 @@ import { useDiscardGuard } from '@/hooks/useDiscardGuard';
 import { useReportEvidence } from '@/hooks/useReportEvidence';
 import { useScrollToField } from '@/hooks/useScrollToField';
 import { useTechnician } from '@/hooks/useTechnician';
+import { ApiError } from '@/services/apiError';
+import { isServerConfigured } from '@/services/server/config';
 import { theme } from '@/theme';
 import type { Submission } from '@/types/reports';
 import { incidentSchema, type IncidentFormInput, type IncidentFormValues } from '@/utils/schemas';
@@ -122,7 +124,13 @@ export default function IncidentReportScreen() {
             Report a fault, damage or disruption you have found. Photos and your verified location
             are required.
           </AppText>
-          <SampleDataNotice message="Demo mode: reports are stored on this device only." />
+          <SampleDataNotice
+            message={
+              isServerConfigured
+                ? 'Reports go to the Urban ATC server and are analysed automatically. Photos stay on this device for now.'
+                : 'Demo mode: reports are stored on this device only.'
+            }
+          />
         </View>
 
         <View {...fieldLayout('department')}>
@@ -247,7 +255,9 @@ export default function IncidentReportScreen() {
         ) : null}
         {submit.isError ? (
           <AppText variant="label" color="error" accessibilityRole="alert">
-            The report could not be submitted. Check your connection and try again.
+            {submit.error instanceof ApiError
+              ? submit.error.message
+              : 'The report could not be submitted. Check your connection and try again.'}
           </AppText>
         ) : null}
 

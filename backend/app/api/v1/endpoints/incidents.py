@@ -7,9 +7,10 @@ central admins see and review all. Reporter, status and number come from the ser
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request, status
 
 from app.api.v1.endpoints.auth import AUTH_RESPONSES
+from app.api.v1.endpoints.intelligence import schedule_analysis
 from app.api.v1.endpoints.urban_state import Dependencies
 from app.auth.dependencies import CurrentUser, require_permissions
 from app.core.security import AuthenticatedUser, Permission
@@ -37,6 +38,9 @@ Reviewer = Annotated[AuthenticatedUser, Depends(require_permissions(Permission.S
     "",
     status_code=status.HTTP_201_CREATED,
     summary="Submit an incident (field workers)",
+    description="Saves the incident and answers at once. Unless AUTO_ANALYZE_INCIDENTS is "
+    "false, the incident is then analysed in the background; follow it with GET "
+    "/intelligence/incidents/{id}/analysis.",
     responses={
         status.HTTP_422_UNPROCESSABLE_CONTENT: {
             "model": ErrorResponse,
@@ -44,8 +48,16 @@ Reviewer = Annotated[AuthenticatedUser, Depends(require_permissions(Permission.S
         }
     },
 )
-def submit_incident(user: Reporter, session: DbSession, body: IncidentSubmit) -> IncidentOut:
-    return IncidentOut.model_validate(incident_service.submit(session, user, body))
+def submit_incident(
+    user: Reporter,
+    session: DbSession,
+    body: IncidentSubmit,
+    request: Request,
+    background: BackgroundTasks,
+) -> IncidentOut:
+    incident = incident_service.submit(session, user, body)
+    schedule_analysis(request, background, session, incident.id)
+    return IncidentOut.model_validate(incident)
 
 
 @router.get("", summary="Incidents visible to the signed-in user, newest first")

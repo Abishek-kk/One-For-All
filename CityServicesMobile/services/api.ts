@@ -2,15 +2,22 @@
  * The app's single gateway to backend data. Screens use these methods through
  * the TanStack Query hooks in hooks/queries.ts and never import mock data.
  *
- * Today this is backed by an on-device mock (services/mock/mockApi.ts).
- * Future implementations: Firebase Auth/Firestore/Storage for identity, records
- * and photos; the FastAPI + LangGraph Urban ATC backend for analysis and plans.
+ * Without server settings everything is backed by an on-device mock
+ * (services/mock/mockApi.ts) and AI analysis reports that it is unavailable.
+ * With EXPO_PUBLIC_API_URL and EXPO_PUBLIC_FIREBASE_API_KEY set
+ * (services/server/config.ts), sign-in, incident reports and incident
+ * intelligence use the Urban ATC FastAPI server; tasks, verification, plans,
+ * notifications and history stay on-device until the server offers them.
  */
-import type { ImpactAnalysis } from '@/types/analysis';
 import type { LoginCredentials, LoginResult } from '@/types/auth';
 import type { DashboardSummary } from '@/types/dashboard';
 import type { ReportEvidence } from '@/types/evidence';
 import type { HistoryEvent } from '@/types/history';
+import type {
+  IncidentAnalysis,
+  IncidentAnalysisView,
+  RecentAnalysisItem,
+} from '@/types/intelligence';
 import type { AppNotification } from '@/types/notifications';
 import type { TechnicianPlanView } from '@/types/plans';
 import type { IncidentInput, PlannedWorkInput, Submission } from '@/types/reports';
@@ -18,7 +25,9 @@ import type { Task, TaskUpdateInput } from '@/types/tasks';
 import type { Technician } from '@/types/technician';
 import type { VerificationRequest, VerificationResponseInput } from '@/types/verification';
 
-import { mockApi } from './mock/mockApi';
+import { keepServerIncident, mockApi } from './mock/mockApi';
+import { isServerConfigured } from './server/config';
+import { withServer } from './server/serverApi';
 
 export { ApiError, type ApiErrorCode } from './apiError';
 
@@ -49,8 +58,14 @@ export interface UrbanAtcApi {
     get(technician: Technician, planId: string): Promise<TechnicianPlanView>;
     acknowledge(technician: Technician, planId: string): Promise<TechnicianPlanView>;
   };
-  analysis: {
-    get(technician: Technician, analysisId: string): Promise<ImpactAnalysis>;
+  /** Urban ATC incident intelligence (AI-assisted, stored on the server). */
+  intelligence: {
+    /** The incident and its latest analysis visible to the user, or why there is none. */
+    getIncidentAnalysis(incidentId: string): Promise<IncidentAnalysisView>;
+    /** Run a new analysis now (department and central administrators). */
+    requestAnalysis(incidentId: string): Promise<IncidentAnalysis>;
+    /** Recently analysed incidents, and analyses still running. */
+    listRecent(limit: number): Promise<RecentAnalysisItem[]>;
   };
   notifications: {
     list(technician: Technician): Promise<AppNotification[]>;
@@ -78,4 +93,6 @@ export interface UrbanAtcApi {
   };
 }
 
-export const api: UrbanAtcApi = mockApi;
+export const api: UrbanAtcApi = isServerConfigured
+  ? withServer(mockApi, keepServerIncident)
+  : mockApi;

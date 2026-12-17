@@ -30,7 +30,6 @@ export interface ActionPlan {
   title: string;
   incidentId: string;
   incidentTitle: string;
-  analysisId: string | null;
   status: PlanStatus;
   history: PlanStatusChange[];
   departments: Department[];

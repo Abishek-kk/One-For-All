@@ -80,6 +80,8 @@ class Settings(BaseSettings):
     GEMINI_MODEL: str = Field(default="gemini-2.5-flash", pattern=r"^[a-z0-9][a-z0-9.\-]{1,63}$")
     GEMINI_API_URL: str = "https://generativelanguage.googleapis.com/v1beta"
     GEMINI_TIMEOUT_SECONDS: float = Field(default=20.0, gt=0, le=120)
+    # Analyse each submitted incident automatically, after the submission has been answered.
+    AUTO_ANALYZE_INCIDENTS: bool = True
 
     LOG_LEVEL: LogLevel = "INFO"
 

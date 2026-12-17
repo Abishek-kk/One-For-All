@@ -77,6 +77,8 @@ export interface IncidentSubmission extends SubmissionBase {
   severity: Severity;
   situation: IncidentSituation;
   photoCount: number;
+  /** The incident's ID on the Urban ATC server; absent for demo-only reports. */
+  serverIncidentId?: string | null;
 }
 
 export type Submission = PlannedWorkSubmission | IncidentSubmission;

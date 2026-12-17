@@ -1,6 +1,7 @@
 import { CircleCheckBig, History, House } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
+import { AiImpactSummary } from '@/components/intelligence';
 import { AppButton, AppText } from '@/components/ui';
 import { theme } from '@/theme';
 import type { Submission } from '@/types/reports';
@@ -19,6 +20,7 @@ export function SubmissionConfirmation({
   onViewHistory,
 }: SubmissionConfirmationProps) {
   const isIncident = submission.type === 'incident';
+  const serverIncidentId = isIncident ? submission.serverIncidentId : null;
   return (
     <View style={styles.container}>
       <View style={styles.hero} accessibilityRole="alert">
@@ -33,9 +35,11 @@ export function SubmissionConfirmation({
           {isIncident ? 'Incident reported' : 'Planned work submitted'}
         </AppText>
         <AppText variant="body" color="textSecondary" align="center">
-          {isIncident
-            ? 'Urban ATC will assess the impact and coordinate a response.'
-            : 'Urban ATC will check it against other planned work before approval.'}
+          {serverIncidentId
+            ? 'Urban ATC is analysing its impact now. The result appears below when it is ready.'
+            : isIncident
+              ? 'Urban ATC will assess the impact and coordinate a response.'
+              : 'Urban ATC will check it against other planned work before approval.'}
         </AppText>
       </View>
 
@@ -50,8 +54,12 @@ export function SubmissionConfirmation({
 
       <ReportSummary submission={submission} />
 
+      {serverIncidentId ? <AiImpactSummary incidentId={serverIncidentId} /> : null}
+
       <AppText variant="caption" color="textMuted" align="center">
-        Demo build: the report and photos are stored on this device only.
+        {serverIncidentId
+          ? 'Sent to the Urban ATC server. Photos stay on this device: photo upload is not available yet.'
+          : 'Demo build: the report and photos are stored on this device only.'}
       </AppText>
 
       <View style={styles.actions}>

@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { BrainCircuit, CheckCheck, ClipboardList, Info, ShieldAlert } from 'lucide-react-native';
+import { CheckCheck, ClipboardList, Info, ShieldAlert } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
 import { PlanSequence } from '@/components/action-plans/PlanSequence';
@@ -195,17 +195,6 @@ function PlanDetail({ plan }: { plan: TechnicianPlanView }) {
             onPress={() => router.push({ pathname: '/task-details/[id]', params: { id: taskId } })}
           />
         ))}
-        {plan.analysisId ? (
-          <AppButton
-            title="View Impact Analysis (sample)"
-            variant="ghost"
-            icon={BrainCircuit}
-            fullWidth
-            onPress={() =>
-              router.push({ pathname: '/analysis/[id]', params: { id: plan.analysisId ?? '' } })
-            }
-          />
-        ) : null}
       </View>
 
       {isActive ? (

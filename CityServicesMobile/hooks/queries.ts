@@ -24,7 +24,9 @@ export const queryKeys = {
     [...scope(id), 'verifications', requestId] as const,
   plans: (id: string) => [...scope(id), 'plans'] as const,
   plan: (id: string, planId: string) => [...scope(id), 'plans', planId] as const,
-  analysis: (id: string, analysisId: string) => [...scope(id), 'analysis', analysisId] as const,
+  incidentAnalysis: (id: string, incidentId: string) =>
+    [...scope(id), 'intelligence', 'incident', incidentId] as const,
+  recentAnalyses: (id: string) => [...scope(id), 'intelligence', 'recent'] as const,
   notifications: (id: string) => [...scope(id), 'notifications'] as const,
   history: (id: string) => [...scope(id), 'history'] as const,
   submissions: (id: string) => [...scope(id), 'submissions'] as const,
@@ -95,11 +97,33 @@ export function usePlan(planId: string) {
   });
 }
 
-export function useAnalysis(analysisId: string) {
+const DEFAULT_POLL_SECONDS = 5;
+const RECENT_POLL_MS = 10_000;
+
+/** An incident and its AI analysis from the Urban ATC server. Polls while the automatic
+ * analysis of a new report is still running. */
+export function useIncidentAnalysis(incidentId: string) {
   const technician = useTechnician();
   return useQuery({
-    queryKey: queryKeys.analysis(technician.employeeId, analysisId),
-    queryFn: () => api.analysis.get(technician, analysisId),
+    queryKey: queryKeys.incidentAnalysis(technician.employeeId, incidentId),
+    queryFn: () => api.intelligence.getIncidentAnalysis(incidentId),
+    refetchInterval: (query) => {
+      const data = query.state.data;
+      return data?.state === 'PENDING'
+        ? (data.poll_after_seconds ?? DEFAULT_POLL_SECONDS) * 1000
+        : false;
+    },
+  });
+}
+
+/** Recently analysed incidents for the dashboard; polls while any analysis is running. */
+export function useRecentAnalyses(limit = 5) {
+  const technician = useTechnician();
+  return useQuery({
+    queryKey: queryKeys.recentAnalyses(technician.employeeId),
+    queryFn: () => api.intelligence.listRecent(limit),
+    refetchInterval: (query) =>
+      query.state.data?.some((item) => item.state === 'PENDING') ? RECENT_POLL_MS : false,
   });
 }
 
@@ -211,6 +235,24 @@ export function useSubmitIncident() {
     mutationFn: ({ input, evidence }: { input: IncidentInput; evidence: ReportEvidence }) =>
       api.reports.submitIncident(technician, input, evidence),
     onSuccess: invalidate,
+  });
+}
+
+/** Run a new analysis of an incident (department and central administrators). */
+export function useRequestAnalysis(incidentId: string) {
+  const technician = useTechnician();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.intelligence.requestAnalysis(incidentId),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.incidentAnalysis(technician.employeeId, incidentId),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.recentAnalyses(technician.employeeId),
+        }),
+      ]),
   });
 }
 

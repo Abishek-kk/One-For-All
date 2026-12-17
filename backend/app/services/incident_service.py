@@ -48,6 +48,12 @@ def _load(session: Session, incident_id: uuid.UUID, *, for_update: bool = False)
     return incident
 
 
+def load(session: Session, incident_id: uuid.UUID) -> Incident:
+    """One incident with its department and evidence, without an access check. Internal use
+    only (automatic analysis); requests go through `get_visible`."""
+    return _load(session, incident_id)
+
+
 def submit(session: Session, user: AuthenticatedUser, data: IncidentSubmit) -> Incident:
     department = reports.resolve_department(session, data.department_id, data.department)
     point = reports.gps_point(data.latitude, data.longitude)
