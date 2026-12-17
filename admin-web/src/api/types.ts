@@ -89,6 +89,19 @@ export interface Page<T> {
   offset: number;
 }
 
+export type IncidentSituation = 'ESCALATING' | 'ONGOING' | 'CONTAINED' | 'RESOLVED';
+
+/** A photo reference attached to a submission. Upload is a later server phase: `file_url` may
+ * be a link the browser cannot open (a device path), so only http(s) URLs are shown as images. */
+export interface Evidence {
+  id: string;
+  file_url: string;
+  file_type: string;
+  file_size: number;
+  captured_at: string | null;
+  uploaded_at: string;
+}
+
 /** IncidentOut */
 export interface Incident {
   id: string;
@@ -102,7 +115,24 @@ export interface Incident {
   location_description: string | null;
   reported_at: string;
   updated_at: string;
+  /** Phase 2 fields. Optional so the Phase 1 demo records stay valid. */
+  description?: string;
+  /** The reporting worker's user ID. The server has no endpoint to look up another user. */
+  reported_by?: string | null;
+  situation?: IncidentSituation | null;
+  latitude?: number;
+  longitude?: number;
+  resolved_at?: string | null;
+  evidence?: Evidence[];
 }
+
+export type CoordinationRequirement =
+  | 'ROAD_CLOSURE'
+  | 'TRAFFIC_DIVERSION'
+  | 'POWER_SHUTDOWN'
+  | 'WATER_INTERRUPTION'
+  | 'WASTE_COLLECTION_CHANGE'
+  | 'HEAVY_MACHINERY';
 
 /** PlannedWorkOut */
 export interface PlannedWork {
@@ -117,6 +147,13 @@ export interface PlannedWork {
   planned_end: string;
   created_at: string;
   updated_at: string;
+  description?: string;
+  submitted_by?: string;
+  coordination_requirements?: CoordinationRequirement[];
+  notes?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  evidence?: Evidence[];
 }
 
 interface Counts {
