@@ -1,20 +1,20 @@
-import { ArrowRight, Landmark } from 'lucide-react-native';
-import { Alert, StyleSheet, View } from 'react-native';
+import { router } from 'expo-router';
+import { ArrowRight } from 'lucide-react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { AppLogo } from '@/components/common';
 import { ScreenContainer } from '@/components/layout';
 import { AppButton, AppText, Divider } from '@/components/ui';
 import { theme } from '@/theme';
 
 export default function WelcomeScreen() {
-  const handleGetStarted = () => {
-    Alert.alert('City Services Coordination', 'More features are on the way.');
-  };
+  const handleGetStarted = () => router.push('/login');
 
   return (
     <ScreenContainer scrollable contentStyle={styles.content}>
       <View style={styles.hero}>
-        <View style={styles.mark} accessibilityElementsHidden importantForAccessibility="no">
-          <Landmark size={theme.sizes.icon.xl} color={theme.colors.primary} strokeWidth={1.75} />
+        <View style={styles.mark}>
+          <AppLogo size="lg" />
         </View>
 
         <AppText variant="display" accessibilityRole="header">
@@ -55,12 +55,6 @@ const styles = StyleSheet.create({
     gap: theme.spacing.lg,
   },
   mark: {
-    width: 64,
-    height: 64,
-    borderRadius: theme.radius.lg,
-    backgroundColor: theme.colors.primarySubtle,
-    alignItems: 'center',
-    justifyContent: 'center',
     marginBottom: theme.spacing.sm,
   },
   message: {

@@ -1,5 +1,13 @@
 import type { ReactNode } from 'react';
-import { ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 
 import { theme, type ColorToken } from '@/theme';
@@ -16,6 +24,8 @@ export interface ScreenContainerProps {
   /** Optional element rendered above the content, outside the scroll area. */
   header?: ReactNode;
   contentStyle?: StyleProp<ViewStyle>;
+  /** Shift content above the on-screen keyboard. Use on screens with text inputs. */
+  keyboardAvoiding?: boolean;
 }
 
 export function ScreenContainer({
@@ -26,8 +36,22 @@ export function ScreenContainer({
   edges = ['top', 'bottom', 'left', 'right'],
   header,
   contentStyle,
+  keyboardAvoiding = false,
 }: ScreenContainerProps) {
   const innerStyle = [styles.content, padded && styles.padded, contentStyle];
+
+  const body = scrollable ? (
+    <ScrollView
+      contentContainerStyle={[styles.scrollContent, innerStyle]}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="interactive"
+      showsVerticalScrollIndicator={false}
+    >
+      {children}
+    </ScrollView>
+  ) : (
+    <View style={[styles.fill, innerStyle]}>{children}</View>
+  );
 
   return (
     <SafeAreaView
@@ -35,16 +59,16 @@ export function ScreenContainer({
       style={[styles.root, { backgroundColor: theme.colors[background] }]}
     >
       {header}
-      {scrollable ? (
-        <ScrollView
-          contentContainerStyle={[styles.scrollContent, innerStyle]}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
+      {keyboardAvoiding ? (
+        // Android resizes the window for the keyboard natively; iOS needs padding.
+        <KeyboardAvoidingView
+          style={styles.fill}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
-          {children}
-        </ScrollView>
+          {body}
+        </KeyboardAvoidingView>
       ) : (
-        <View style={[styles.fill, innerStyle]}>{children}</View>
+        body
       )}
     </SafeAreaView>
   );
