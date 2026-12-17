@@ -32,15 +32,20 @@ class Role(TimestampMixin, Base):
 
 
 class User(TimestampMixin, Base):
-    """A person using Urban ATC. No credentials are stored here: sign-in arrives in Phase 04
-    and will not keep plaintext passwords. Deactivate users (is_active) instead of deleting
-    them, so their reports, decisions and audit history stay attributable."""
+    """A person using Urban ATC. No credentials are stored here: Firebase Authentication proves
+    identity and `firebase_uid` links that identity to this row. Role and department are read
+    from here, never from the client or token claims. Deactivate users (is_active) instead of
+    deleting them, so their reports, decisions and audit history stay attributable."""
 
     __tablename__ = "users"
     __table_args__ = (
         CheckConstraint("email = lower(email)", name="email_lowercase"),
         CheckConstraint(
             "email ~ '^[^@[:space:]]+@[^@[:space:]]+[.][^@[:space:]]+$'", name="email_format"
+        ),
+        CheckConstraint(
+            "firebase_uid IS NULL OR char_length(btrim(firebase_uid)) > 0",
+            name="firebase_uid_not_blank",
         ),
     )
 
@@ -50,6 +55,9 @@ class User(TimestampMixin, Base):
     full_name: Mapped[str] = mapped_column(String(150))
     # Stored lower-case so the unique constraint is case-insensitive.
     email: Mapped[str] = mapped_column(String(254), unique=True)
+    # Firebase Authentication UID. Null until the account is linked: by an administrator, or
+    # on the first sign-in whose Firebase email is verified and matches `email`.
+    firebase_uid: Mapped[str | None] = mapped_column(String(128), unique=True)
     phone_number: Mapped[str | None] = mapped_column(String(20))
     # Null for central administrators, who work across departments.
     department_id: Mapped[uuid.UUID | None] = mapped_column(

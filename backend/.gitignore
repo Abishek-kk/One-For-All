@@ -3,7 +3,11 @@
 .env.*
 !.env.example
 *service-account*.json
+*service_account*.json
 firebase-adminsdk*.json
+*firebase*credentials*.json
+*-credentials.json
+secrets/
 
 # Python
 __pycache__/

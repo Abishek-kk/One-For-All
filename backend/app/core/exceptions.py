@@ -25,6 +25,8 @@ class AppError(Exception):
     status_code: int = status.HTTP_400_BAD_REQUEST
     code: str = "bad_request"
 
+    headers: dict[str, str] | None = None
+
     def __init__(self, message: str, *, code: str | None = None, status_code: int | None = None):
         super().__init__(message)
         self.message = message
@@ -37,6 +39,42 @@ class AppError(Exception):
 class NotFoundError(AppError):
     status_code = status.HTTP_404_NOT_FOUND
     code = "not_found"
+
+
+class AuthenticationError(AppError):
+    """401: no credentials, or credentials that could not be verified."""
+
+    status_code = status.HTTP_401_UNAUTHORIZED
+    code = "not_authenticated"
+    headers = {"WWW-Authenticate": "Bearer"}
+
+
+class PermissionDeniedError(AppError):
+    """403: the caller is authenticated but may not do this."""
+
+    status_code = status.HTTP_403_FORBIDDEN
+    code = "forbidden"
+
+    def __init__(
+        self, message: str = "You do not have permission to do this.", *, code: str | None = None
+    ) -> None:
+        super().__init__(message, code=code)
+
+
+class AuthNotConfiguredError(AppError):
+    status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+    code = "authentication_not_configured"
+
+    def __init__(self) -> None:
+        super().__init__("Authentication is not configured on this server.")
+
+
+class AuthProviderUnavailableError(AppError):
+    status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+    code = "authentication_unavailable"
+
+    def __init__(self) -> None:
+        super().__init__("Sign-in could not be checked right now. Try again shortly.")
 
 
 class DatabaseUnavailableError(AppError):
@@ -75,7 +113,7 @@ def _status_code_name(status_code: int) -> str:
 
 
 async def app_error_handler(request: Request, exc: AppError) -> JSONResponse:
-    return _error_response(exc.status_code, exc.code, exc.message)
+    return _error_response(exc.status_code, exc.code, exc.message, headers=exc.headers)
 
 
 async def http_exception_handler(request: Request, exc: StarletteHTTPException) -> JSONResponse:

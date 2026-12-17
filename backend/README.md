@@ -67,10 +67,18 @@ backend/
 │   │   └── v1/
 │   │       ├── router.py        Collects all /api/v1 endpoint modules
 │   │       └── endpoints/
-│   │           └── health.py    GET /api/v1/health and /api/v1/health/ready
+│   │           ├── health.py    GET /api/v1/health and /api/v1/health/ready
+│   │           ├── auth.py      GET /api/v1/auth/me and /api/v1/auth/permissions
+│   │           └── users.py     GET /api/v1/users/me
+│   ├── auth/
+│   │   ├── firebase.py          Firebase Admin ID token verification (initialised once, lazily)
+│   │   ├── service.py           Verified identity -> PostgreSQL user (and first-sign-in linking)
+│   │   ├── dependencies.py      Bearer token, CurrentUser, require_permissions, require_roles
+│   │   └── schemas.py           Responses of the auth endpoints
 │   ├── core/
 │   │   ├── config.py            Settings from environment variables and .env
 │   │   ├── logging.py           Text / JSON log formatting
+│   │   ├── security.py          Permission matrix, scopes, department isolation checks
 │   │   └── exceptions.py        AppError classes and JSON error handlers
 │   ├── db/
 │   │   ├── base.py              SQLAlchemy declarative base
@@ -90,13 +98,16 @@ backend/
 │   └── utils/geo.py             GeoJSON <-> PostGIS conversion
 ├── alembic/
 │   ├── env.py                   Reads DATABASE_URL from settings
-│   └── versions/                0001 enable PostGIS, 0002 schema, 0003 seed departments/roles
+│   └── versions/                0001 enable PostGIS, 0002 schema, 0003 seed departments/roles,
+│                                0004 users.firebase_uid
 ├── tests/
 │   ├── test_health.py           No database needed
 │   ├── test_database.py         No database needed
 │   ├── test_models.py           No database needed: model structure
 │   ├── test_schemas.py          No database needed: validation and serialization
 │   ├── test_migrations.py       No database needed: migrations rendered offline vs models
+│   ├── test_auth.py             No database needed: tokens (Firebase mocked), auth endpoints
+│   ├── test_permissions.py      No database needed: permission matrix, isolation, role rules
 │   └── integration/             Needs PostgreSQL + PostGIS (reported NOT EXECUTED without it)
 ├── docker-compose.yml           PostgreSQL 16 + PostGIS 3.4
 ├── .env.example
@@ -211,7 +222,9 @@ and the readiness check reports the database as `not_configured`.
 | `DATABASE_POOL_TIMEOUT`    | `30`                    | Seconds to wait for a free pooled connection                |
 | `DATABASE_POOL_RECYCLE`    | `1800`                  | Seconds before a connection is replaced                     |
 | `DATABASE_CONNECT_TIMEOUT` | `5`                     | Seconds to wait when opening a connection                   |
-| `FIREBASE_PROJECT_ID`      | empty                   | Not used until the Firebase phase                           |
+| `FIREBASE_PROJECT_ID`      | empty                   | Firebase project whose ID tokens are accepted               |
+| `FIREBASE_CREDENTIALS_PATH`| empty                   | Service account JSON path (outside the repo, never committed)|
+| `FIREBASE_CHECK_REVOKED`   | `false`                 | Also reject revoked tokens; needs the service account       |
 | `LOG_LEVEL`                | `INFO`                  | `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`             |
 
 `DATABASE_URL` must use the `postgresql+psycopg://` driver (a plain `postgresql://` URL is
@@ -403,6 +416,185 @@ verifications 1─* evidence                  (each evidence row: exactly one pa
 verifications ─> any record via (reference_type, reference_id)   (checked by services)
 ```
 
+## Authentication and access control
+
+Firebase Authentication proves **who** the caller is. PostgreSQL decides **what** they may do.
+There is no username/password endpoint and no password is stored in the backend.
+
+```
+mobile app ──sign in──> Firebase Auth ──ID token──> mobile app
+mobile app ──Authorization: Bearer <ID token>──> FastAPI
+FastAPI: verify token (Firebase Admin SDK: signature, expiry, audience = this project)
+      -> firebase_uid -> users row (PostgreSQL) -> active? -> role + department -> permissions
+```
+
+Role and department are **always** read from the `users` row. A role or department sent by the
+client (body, query, header) or carried as a custom claim in the token is ignored.
+
+### 1. Firebase project setup
+
+1. Create a project at https://console.firebase.google.com (or use the existing one).
+2. **Authentication > Sign-in method**: enable *Email/Password* (or the provider the app uses).
+3. **Authentication > Users**: add each staff member, or let the app create them. Self sign-up
+   gives a Firebase identity only, never an Urban ATC account (see 3).
+4. **Project settings > General**: copy the *Project ID* into `FIREBASE_PROJECT_ID`.
+
+### 2. Service account (backend only)
+
+Verifying ID tokens needs only `FIREBASE_PROJECT_ID`. A service account is needed for
+`FIREBASE_CHECK_REVOKED=true` and for later admin features.
+
+1. **Project settings > Service accounts > Generate new private key** downloads a JSON file.
+2. Store it **outside this repository** (or in `backend/secrets/`, which is git-ignored) and set
+   `FIREBASE_CREDENTIALS_PATH` to its absolute path.
+3. Never commit it, paste it into chat or tickets, or ship it in the mobile app. `.gitignore`
+   blocks `*service-account*.json`, `firebase-adminsdk*.json`, `*-credentials.json` and
+   `secrets/`.
+
+```dotenv
+FIREBASE_PROJECT_ID=urban-atc-12345
+FIREBASE_CREDENTIALS_PATH=C:/secure/urban-atc-firebase-adminsdk.json
+FIREBASE_CHECK_REVOKED=false
+```
+
+The Firebase Admin SDK is initialised once, on the first authenticated request. With no Firebase
+settings, or an unreadable credentials file, the API still starts; protected endpoints answer
+`503 authentication_not_configured` (fail closed) and the startup log says why.
+
+### 3. Accounts and roles (provisioning)
+
+A sign-in is accepted only for a **provisioned** `users` row: active, with a role (and a
+department, except central administrators). Nobody can register or pick their own role.
+
+* A CENTRAL_ADMIN (or a trusted script with database access) creates the row and its role.
+  Role changes go through `ensure_can_assign_role`: only CENTRAL_ADMIN may assign roles, and no
+  one may change their own role or department.
+* Linking: set `users.firebase_uid` to the Firebase UID, or let the first sign-in link it. That
+  happens only when the token's email is **verified by Firebase**, equals the row's email, and
+  the row has no `firebase_uid` yet; the link is written to `audit_logs`
+  (`FIREBASE_IDENTITY_LINKED`). `firebase_uid` and `email` are unique, so one identity can never
+  map to two users.
+* Deactivate with `users.is_active = false` (or deactivate the department). The next request is
+  rejected with `403 account_inactive`; no token revocation is needed.
+
+### 4. Frontend: getting and sending the ID token
+
+```ts
+import { getAuth, signInWithEmailAndPassword } from 'firebase/auth';
+
+const auth = getAuth(app);
+await signInWithEmailAndPassword(auth, email, password);           // Firebase, not our API
+const idToken = await auth.currentUser!.getIdToken();              // refreshed automatically
+
+const res = await fetch(`${API_URL}/api/v1/auth/me`, {
+  headers: { Authorization: `Bearer ${idToken}` },
+});
+```
+
+ID tokens expire after one hour. Call `getIdToken()` before each request (it refreshes when
+needed) and, on `401 token_expired`, call `getIdToken(true)` and retry once. The mobile app
+currently signs in against its mock API with an employee ID; switching it to Firebase is a
+frontend change outside this phase.
+
+### Roles and permissions
+
+| Permission                      | FIELD_WORKER | DEPARTMENT_ADMIN | CENTRAL_ADMIN |
+| ------------------------------- | :----------: | :--------------: | :-----------: |
+| `profile:read`                  | yes          | yes              | yes           |
+| `incident:submit`               | yes          |                  |               |
+| `planned_work:submit`           | yes          |                  |               |
+| `submission:read_own`           | yes          |                  |               |
+| `task:read_assigned`            | yes          |                  |               |
+| `task:update_progress`          | yes          |                  |               |
+| `evidence:upload`               | yes          |                  |               |
+| `department_records:read`       |              | own department   | all           |
+| `submission:review`             |              | own department   | all           |
+| `report:verify`                 |              | own department   | all           |
+| `action_plan:review`            |              | own department   | all           |
+| `action_plan:decide`            |              | own department   | all           |
+| `task:assign`                   |              | own department   | all           |
+| `department_operations:monitor` |              | own department   | all           |
+| `city_operations:read`          |              |                  | yes           |
+| `cross_department:review`       |              |                  | yes           |
+| `department:administer`         |              |                  | yes           |
+| `user:manage`                   |              |                  | yes           |
+| `city_approval:manage`          |              |                  | yes           |
+
+The matrix lives in `app/core/security.py` (`ROLE_PERMISSIONS`). This phase adds the checks;
+the business endpoints that use them come in later phases.
+
+### Department isolation
+
+Every role has a scope, applied on top of its permissions:
+
+| Role             | Scope        | Records it can reach                                         |
+| ---------------- | ------------ | ------------------------------------------------------------ |
+| CENTRAL_ADMIN    | `CITY`       | All departments                                              |
+| DEPARTMENT_ADMIN | `DEPARTMENT` | Records whose `department_id` is the admin's department      |
+| FIELD_WORKER     | `OWN`        | Records they reported, submitted, uploaded or are assigned   |
+
+Enforced on the server, never by frontend filtering. Every endpoint that touches records must:
+
+* **Lists**: add `scope_filter(user, department_column=..., owner_columns=[...])` to the query,
+  so out-of-scope rows are never loaded.
+* **One record by ID**: load it, then call
+  `ensure_record_access(user, permission, department_id=..., owner_ids=[...])` before using it.
+  A guessed ID from another department gets `403` (prevents IDOR).
+
+```python
+from typing import Annotated
+from fastapi import Depends
+from app.auth import CurrentUser, require_permissions
+from app.core.security import AuthenticatedUser, Permission, ensure_record_access, scope_filter
+
+
+@router.get("/incidents")
+def list_incidents(user: CurrentUser, session: DbSession):
+    return session.scalars(
+        select(Incident).where(
+            scope_filter(
+                user, department_column=Incident.department_id, owner_columns=[Incident.reported_by]
+            )
+        )
+    )
+
+
+@router.post("/verifications/{verification_id}/decision")
+def decide(
+    verification_id: uuid.UUID,
+    session: DbSession,
+    user: Annotated[AuthenticatedUser, Depends(require_permissions(Permission.REPORT_VERIFY))],
+):
+    verification = session.get(Verification, verification_id)
+    ensure_record_access(user, Permission.REPORT_VERIFY, department_id=verification.department_id)
+```
+
+### Authentication endpoints
+
+All need `Authorization: Bearer <Firebase ID token>`.
+
+| Endpoint                      | Returns                                                        |
+| ----------------------------- | -------------------------------------------------------------- |
+| `GET /api/v1/auth/me`         | `id`, `full_name`, `email`, `role {code, name}`, `department {id, code, name}` or null, `account_status` |
+| `GET /api/v1/auth/permissions`| `role`, `scope` (`CITY`/`DEPARTMENT`/`OWN`), `department_id`, `permissions` |
+| `GET /api/v1/users/me`        | The profile: `/auth/me` plus `employee_id`, `phone_number`, `created_at`, `updated_at` |
+
+| Status | `error.code`                                   | When                                          |
+| ------ | ---------------------------------------------- | --------------------------------------------- |
+| 401    | `not_authenticated`                            | No `Authorization: Bearer` header             |
+| 401    | `invalid_token`, `token_expired`, `token_revoked`, `account_disabled` | Token fails verification |
+| 403    | `account_not_provisioned`                      | Valid Firebase sign-in, no Urban ATC account  |
+| 403    | `account_inactive`                             | User or department deactivated                |
+| 403    | `forbidden`, `self_role_change`                | Authenticated but not permitted               |
+| 503    | `authentication_not_configured`, `authentication_unavailable` | Firebase not set up / keys unreachable |
+
+```bash
+curl -H "Authorization: Bearer $ID_TOKEN" http://127.0.0.1:8000/api/v1/auth/me
+```
+
+Tokens, service account contents and Firebase error messages are never logged or returned;
+rejections are logged by kind only (for example `reason=expired`).
+
 ## Run the server
 
 ```bash
@@ -439,6 +631,10 @@ Tests in `tests/integration/` need PostgreSQL + PostGIS. They connect to the ser
 `<database>_pytest`, run the real migrations into it, and drop it afterwards; your development
 data is never touched. The database user needs the `CREATEDB` privilege (the Docker Compose user
 has it).
+
+Authentication tests **mock Firebase** (`tests/auth_helpers.FakeTokenVerifier`): they test how
+the API handles verified, invalid and expired tokens, not real Firebase tokens. Checking a real
+token needs a Firebase project and a signed-in user; see "Authentication and access control".
 
 Without a reachable server they are skipped and listed as **NOT EXECUTED** in the summary, so
 `pytest` still runs on machines without Docker. To run only them, and fail instead of skipping:

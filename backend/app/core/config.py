@@ -1,6 +1,7 @@
 """Application settings, loaded from environment variables and an optional `.env` file."""
 
 from functools import lru_cache
+from pathlib import Path
 from typing import Annotated, Literal
 
 from pydantic import Field, SecretStr, field_validator, model_validator
@@ -58,8 +59,14 @@ class Settings(BaseSettings):
         default=5, ge=1, description="Seconds to wait when connecting."
     )
 
-    # Not used until the Firebase phase.
+    # Firebase Authentication (identity only: roles and departments come from PostgreSQL).
+    # Set the project ID, a service account JSON path, or both. With neither, the API still
+    # starts and protected endpoints answer 503 "authentication_not_configured".
     FIREBASE_PROJECT_ID: str | None = None
+    FIREBASE_CREDENTIALS_PATH: Path | None = None
+    # Also reject ID tokens revoked or belonging to disabled Firebase users. Needs the service
+    # account and costs one call to Firebase per request.
+    FIREBASE_CHECK_REVOKED: bool = False
 
     LOG_LEVEL: LogLevel = "INFO"
 
@@ -90,6 +97,23 @@ class Settings(BaseSettings):
         if not url.host or not url.database:
             raise ValueError("DATABASE_URL must include a host and a database name.")
         return SecretStr(url.render_as_string(hide_password=False))
+
+    @field_validator("FIREBASE_PROJECT_ID", "FIREBASE_CREDENTIALS_PATH", mode="before")
+    @classmethod
+    def _blank_is_unset(cls, value: object) -> object:
+        if isinstance(value, str):
+            return value.strip() or None
+        return value
+
+    @model_validator(mode="after")
+    def _check_firebase(self) -> "Settings":
+        if self.FIREBASE_CHECK_REVOKED and self.FIREBASE_CREDENTIALS_PATH is None:
+            raise ValueError("FIREBASE_CHECK_REVOKED needs FIREBASE_CREDENTIALS_PATH.")
+        return self
+
+    @property
+    def firebase_configured(self) -> bool:
+        return self.FIREBASE_PROJECT_ID is not None or self.FIREBASE_CREDENTIALS_PATH is not None
 
     @field_validator("LOG_LEVEL", mode="before")
     @classmethod

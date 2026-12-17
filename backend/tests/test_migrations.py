@@ -43,7 +43,7 @@ def test_single_linear_history() -> None:
     script = ScriptDirectory.from_config(_config(io.StringIO()))
     assert len(script.get_heads()) == 1
     revisions = [rev.revision for rev in script.walk_revisions()]
-    assert revisions == ["20261217_0003", "20261217_0002", "20261217_0001"]
+    assert revisions == ["20261217_0004", "20261217_0003", "20261217_0002", "20261217_0001"]
 
 
 def test_upgrade_creates_every_table(upgrade_sql: str) -> None:
