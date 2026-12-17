@@ -2,5 +2,9 @@ export { AppButton, type AppButtonProps, type ButtonSize, type ButtonVariant } f
 export { AppCard, type AppCardProps } from './AppCard';
 export { AppText, type AppTextProps } from './AppText';
 export { Checkbox, type CheckboxProps } from './Checkbox';
+export { ChoiceChip, type ChoiceChipProps } from './ChoiceChip';
 export { Divider, type DividerProps } from './Divider';
+export { FormField, type FormFieldProps } from './FormField';
 export { IconButton, type IconButtonProps } from './IconButton';
+export { SelectableTile, type SelectableTileProps } from './SelectableTile';
+export { TextField, type TextFieldProps } from './TextField';

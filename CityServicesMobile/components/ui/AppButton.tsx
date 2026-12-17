@@ -67,6 +67,11 @@ export function AppButton({
 }: AppButtonProps) {
   const isDisabled = disabled === true || loading;
   const config = variantStyles[variant];
+  // Filled variants turn grey when disabled; ghost and outline keep their background.
+  const disabledBackground =
+    variant === 'ghost' || variant === 'outline'
+      ? resolveColor(config.background)
+      : theme.colors.disabled;
   const foreground = isDisabled ? theme.colors.onDisabled : theme.colors[config.foreground];
   const iconSize = size === 'sm' ? theme.sizes.icon.sm : theme.sizes.icon.md;
 
@@ -84,7 +89,7 @@ export function AppButton({
           minHeight: theme.sizes.buttonHeight[size],
           paddingHorizontal: size === 'sm' ? theme.spacing.md : theme.spacing.xl,
           backgroundColor: isDisabled
-            ? theme.colors.disabled
+            ? disabledBackground
             : pressed
               ? theme.colors[config.pressedBackground]
               : resolveColor(config.background),

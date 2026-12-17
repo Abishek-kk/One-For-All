@@ -1,7 +1,8 @@
 export type WorkStatus = 'pending' | 'approved' | 'in_progress' | 'completed';
 
-export type Department =
-  'Water Management' | 'Roads & Traffic' | 'Electricity' | 'Waste Management';
+import type { Department } from './department';
+
+export type { Department };
 
 export interface TechnicianProfile {
   name: string;

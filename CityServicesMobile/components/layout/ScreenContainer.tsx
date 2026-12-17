@@ -1,10 +1,11 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
   StyleSheet,
   View,
+  type ScrollViewInstance,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
@@ -26,6 +27,8 @@ export interface ScreenContainerProps {
   contentStyle?: StyleProp<ViewStyle>;
   /** Shift content above the on-screen keyboard. Use on screens with text inputs. */
   keyboardAvoiding?: boolean;
+  /** Ref to the ScrollView when `scrollable` is set, e.g. to scroll to a field. */
+  scrollRef?: Ref<ScrollViewInstance>;
 }
 
 export function ScreenContainer({
@@ -37,11 +40,13 @@ export function ScreenContainer({
   header,
   contentStyle,
   keyboardAvoiding = false,
+  scrollRef,
 }: ScreenContainerProps) {
   const innerStyle = [styles.content, padded && styles.padded, contentStyle];
 
   const body = scrollable ? (
     <ScrollView
+      ref={scrollRef}
       contentContainerStyle={[styles.scrollContent, innerStyle]}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="interactive"
