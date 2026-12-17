@@ -9,17 +9,19 @@ from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request, status
 
+from app.api.deps import INVALID_FILTERS, incident_filters
 from app.api.v1.endpoints.auth import AUTH_RESPONSES
 from app.api.v1.endpoints.intelligence import schedule_analysis
 from app.api.v1.endpoints.urban_state import Dependencies
 from app.auth.dependencies import CurrentUser, require_permissions
 from app.core.security import AuthenticatedUser, Permission
 from app.db.session import DbSession
-from app.models.enums import IncidentStatus
+from app.models.enums import IncidentLifecycle
 from app.schemas.common import ErrorResponse
 from app.schemas.reports import IncidentOut, IncidentStatusUpdate, IncidentSubmit, Page
 from app.schemas.urban_state import PotentialImpactsResponse
 from app.services import impact_service, incident_service
+from app.services.incident_service import IncidentFilters
 
 router = APIRouter(
     prefix="/incidents",
@@ -60,17 +62,24 @@ def submit_incident(
     return IncidentOut.model_validate(incident)
 
 
-@router.get("", summary="Incidents visible to the signed-in user, newest first")
+@router.get(
+    "",
+    summary="Incidents visible to the signed-in user, newest first",
+    description="Filter by status or lifecycle, department, severity, reported date and "
+    "location. Field workers see their own reports, department administrators their "
+    "department's, central administrators all. For the list prepared for the central decision "
+    "agent (analysis state, duplicates), use GET /decision-agent/incidents.",
+    responses=INVALID_FILTERS,
+)
 def list_incidents(
     user: CurrentUser,
     session: DbSession,
-    status_filter: Annotated[IncidentStatus | None, Query(alias="status")] = None,
-    department_id: uuid.UUID | None = None,
+    filters: Annotated[IncidentFilters, Depends(incident_filters(IncidentLifecycle.ALL))],
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> Page[IncidentOut]:
     items, total = incident_service.list_visible(
-        session, user, status=status_filter, department_id=department_id, limit=limit, offset=offset
+        session, user, filters=filters, limit=limit, offset=offset
     )
     return Page[IncidentOut](
         items=[IncidentOut.model_validate(item) for item in items],

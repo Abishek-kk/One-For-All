@@ -12,6 +12,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query, Request, status
 
+from app.api.deps import INVALID_FILTERS, incident_filters
 from app.api.v1.endpoints.auth import AUTH_RESPONSES
 from app.api.v1.endpoints.urban_state import Dependencies
 from app.auth.dependencies import require_permissions
@@ -20,8 +21,13 @@ from app.db.session import DbSession
 from app.intelligence import decision_agent
 from app.intelligence.decision_agent import UrbanATCDecisionAgent
 from app.models import AgentDecision
+from app.models.enums import IncidentLifecycle
 from app.schemas.common import ErrorResponse
 from app.schemas.decision_agent import DecisionHistory, DecisionResponse, DecisionSummary
+from app.schemas.multi_incident import MultiIncidentList
+from app.services import multi_incident_service
+from app.services.incident_service import IncidentFilters
+from app.services.multi_incident_service import Sort
 
 router = APIRouter(
     prefix="/decision-agent",
@@ -77,6 +83,37 @@ def to_summary(row: AgentDecision) -> DecisionSummary:
             "generated_at": result["generated_at"],
         }
     )
+
+
+@router.get(
+    "/incidents",
+    summary="Incidents prepared for coordinated decision-making (multi-incident list)",
+    description="One entry per incident in your scope that matches the filters (by default "
+    "every unresolved one: pending review or being handled), with the state of its AI "
+    "analysis, a snapshot of the latest analysis visible to you, the central agent's latest "
+    "decision, possible duplicate reports, and whether a complete, current analysis exists. "
+    "A missing, failed or incomplete analysis is reported, never an error. Read-only: "
+    "nothing is analysed, decided, merged or changed.",
+    responses=INVALID_FILTERS,
+)
+def incident_list(
+    user: Reviewer,
+    session: DbSession,
+    filters: Annotated[IncidentFilters, Depends(incident_filters(IncidentLifecycle.UNRESOLVED))],
+    sort: Annotated[
+        Sort,
+        Query(
+            description="newest or oldest (reported), severity (critical first), or distance "
+            "(nearest first; needs latitude, longitude and radius_m)"
+        ),
+    ] = "newest",
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    offset: Offset = 0,
+) -> MultiIncidentList:
+    result = multi_incident_service.incident_list(
+        session, user, filters, sort=sort, limit=limit, offset=offset
+    )
+    return MultiIncidentList.model_validate(result)
 
 
 @router.post(

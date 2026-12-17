@@ -1,20 +1,230 @@
-"""Incidents: submit, list, read, change status."""
+"""Incidents: submit, list (with filters), read, change status."""
 
 import uuid
 from collections.abc import Sequence
-from datetime import UTC, datetime
+from dataclasses import dataclass
+from datetime import UTC, date, datetime, time, timedelta
 
-from sqlalchemy import func, select
+from geoalchemy2 import Geography
+from sqlalchemy import ColumnElement, cast, func, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
-from app.core.exceptions import NotFoundError
+from app.core.exceptions import NotFoundError, UnprocessableError
 from app.core.security import AuthenticatedUser, Permission, ensure_record_access, scope_filter
-from app.models import Evidence, Incident
-from app.models.enums import EntityType, IncidentStatus
+from app.gis import queries
+from app.gis.overpass import BBox
+from app.models import Department, Evidence, Incident
+from app.models.enums import (
+    DepartmentCode,
+    EntityType,
+    IncidentLifecycle,
+    IncidentStatus,
+    Severity,
+)
+from app.models.types import SRID
 from app.schemas.reports import IncidentSubmit
 from app.services import reports
 
 S = IncidentStatus
+L = IncidentLifecycle
+
+LIFECYCLE_STATUSES: dict[IncidentLifecycle, frozenset[IncidentStatus]] = {
+    L.PENDING: frozenset({S.REPORTED, S.UNDER_REVIEW}),
+    L.ACTIVE: frozenset({S.VERIFIED, S.ANALYZING, S.PLAN_PENDING, S.APPROVED, S.IN_PROGRESS}),
+    L.CLOSED: frozenset({S.RESOLVED, S.REJECTED, S.CLOSED}),
+}
+LIFECYCLE_STATUSES[L.UNRESOLVED] = LIFECYCLE_STATUSES[L.PENDING] | LIFECYCLE_STATUSES[L.ACTIVE]
+LIFECYCLE_STATUSES[L.ALL] = frozenset(IncidentStatus)
+_GEOGRAPHY = Geography(srid=SRID)
+MAX_RADIUS_M = 20_000
+
+
+def lifecycle_of(status: IncidentStatus) -> IncidentLifecycle:
+    for lifecycle in (L.PENDING, L.ACTIVE, L.CLOSED):
+        if status in LIFECYCLE_STATUSES[lifecycle]:
+            return lifecycle
+    raise ValueError(status)  # pragma: no cover (every status is in one group)
+
+
+def area_or_point() -> ColumnElement[object]:
+    """The incident's drawn area when it has one, else its GPS point."""
+    return func.coalesce(Incident.geometry, Incident.location)
+
+
+@dataclass(frozen=True, slots=True)
+class Near:
+    latitude: float
+    longitude: float
+    radius_m: float
+
+
+@dataclass(frozen=True, slots=True)
+class IncidentFilters:
+    """Filters shared by GET /incidents and the multi-incident list. Build with `build` so the
+    combination is validated; every list is also limited to the caller's scope."""
+
+    lifecycle: IncidentLifecycle = L.ALL
+    statuses: tuple[IncidentStatus, ...] = ()
+    department_ids: tuple[uuid.UUID, ...] = ()
+    departments: tuple[DepartmentCode, ...] = ()
+    severities: tuple[Severity, ...] = ()
+    reported_from: datetime | None = None
+    reported_to: datetime | None = None
+    bbox: BBox | None = None
+    near: Near | None = None
+
+    @classmethod
+    def build(
+        cls,
+        *,
+        lifecycle: IncidentLifecycle = L.ALL,
+        statuses: Sequence[IncidentStatus] = (),
+        department_ids: Sequence[uuid.UUID] = (),
+        departments: Sequence[DepartmentCode] = (),
+        severities: Sequence[Severity] = (),
+        reported_from: datetime | None = None,
+        reported_to: datetime | None = None,
+        bbox: str | None = None,
+        latitude: float | None = None,
+        longitude: float | None = None,
+        radius_m: float | None = None,
+    ) -> "IncidentFilters":
+        """Validated filters, or UnprocessableError (422) naming the problem."""
+        reported_from, reported_to = _utc(reported_from), _utc(reported_to)
+        if reported_from and reported_to and reported_from > reported_to:
+            raise UnprocessableError(
+                "reported_from must not be after reported_to.", code="invalid_date_range"
+            )
+        outside = sorted(set(statuses) - LIFECYCLE_STATUSES[lifecycle])
+        if outside:
+            raise UnprocessableError(
+                f"Status {', '.join(outside)} is not in lifecycle {lifecycle}. Use lifecycle=ALL "
+                "to filter by any status.",
+                code="status_outside_lifecycle",
+            )
+        given = [v is not None for v in (latitude, longitude, radius_m)]
+        if any(given) and not all(given):
+            raise UnprocessableError(
+                "A location filter needs latitude, longitude and radius_m together.",
+                code="incomplete_location_filter",
+            )
+        near = None
+        if all(given):
+            assert latitude is not None and longitude is not None and radius_m is not None  # noqa: S101
+            if not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
+                raise UnprocessableError("Coordinates out of range.", code="invalid_location")
+            if not 0 < radius_m <= MAX_RADIUS_M:
+                raise UnprocessableError(
+                    f"radius_m must be above 0 and at most {MAX_RADIUS_M}.", code="invalid_radius"
+                )
+            near = Near(latitude, longitude, radius_m)
+        box = None
+        if bbox is not None:
+            if near is not None:
+                raise UnprocessableError(
+                    "Use either bbox or latitude/longitude/radius_m, not both.",
+                    code="conflicting_location_filters",
+                )
+            try:
+                box = BBox.parse(bbox)
+            except ValueError as exc:
+                raise UnprocessableError(str(exc), code="invalid_bbox") from None
+        return cls(
+            lifecycle=lifecycle,
+            statuses=tuple(dict.fromkeys(statuses)),
+            department_ids=tuple(dict.fromkeys(department_ids)),
+            departments=tuple(dict.fromkeys(departments)),
+            severities=tuple(dict.fromkeys(severities)),
+            reported_from=reported_from,
+            reported_to=reported_to,
+            bbox=box,
+            near=near,
+        )
+
+    def as_dict(self) -> dict[str, object]:
+        """The filters applied, for echoing back to the client."""
+        return {
+            "lifecycle": self.lifecycle,
+            "statuses": sorted(self.statuses or LIFECYCLE_STATUSES[self.lifecycle]),
+            "department_ids": list(self.department_ids),
+            "departments": list(self.departments),
+            "severities": list(self.severities),
+            "reported_from": self.reported_from,
+            "reported_to": self.reported_to,
+            "bbox": self.bbox.as_list() if self.bbox else None,
+            "near": (
+                {
+                    "latitude": self.near.latitude,
+                    "longitude": self.near.longitude,
+                    "radius_m": self.near.radius_m,
+                }
+                if self.near
+                else None
+            ),
+        }
+
+
+def _utc(value: datetime | None) -> datetime | None:
+    """Naive timestamps are taken as UTC."""
+    if value is None or value.tzinfo is not None:
+        return value
+    return value.replace(tzinfo=UTC)
+
+
+def time_bound(value: str, *, name: str, end_of_day: bool) -> datetime:
+    """A `reported_from` / `reported_to` query value: an ISO 8601 date-time, or a plain date
+    (YYYY-MM-DD, a UTC day), which means the start of that day, or for an upper bound its end,
+    so `reported_to=2026-12-17` includes the whole of 17 December."""
+    text = value.strip()
+    try:
+        if len(text) == 10:
+            start = datetime.combine(date.fromisoformat(text), time.min, tzinfo=UTC)
+            return start + timedelta(days=1, microseconds=-1) if end_of_day else start
+        parsed = datetime.fromisoformat(text)
+    except ValueError:
+        raise UnprocessableError(
+            f"{name} must be a date (YYYY-MM-DD) or an ISO 8601 date-time.", code="invalid_date"
+        ) from None
+    return parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=UTC)
+
+
+def filter_clauses(user: AuthenticatedUser, filters: IncidentFilters) -> list[ColumnElement[bool]]:
+    """WHERE clauses for `filters`, always including the caller's scope."""
+    clauses = [
+        scope_filter(
+            user, department_column=Incident.department_id, owner_columns=[Incident.reported_by]
+        )
+    ]
+    statuses = set(filters.statuses) or set(LIFECYCLE_STATUSES[filters.lifecycle])
+    if statuses != set(IncidentStatus):
+        clauses.append(Incident.status.in_(sorted(statuses)))
+    if filters.department_ids:
+        clauses.append(Incident.department_id.in_(filters.department_ids))
+    if filters.departments:
+        clauses.append(
+            Incident.department_id.in_(
+                select(Department.id).where(Department.code.in_(filters.departments))
+            )
+        )
+    if filters.severities:
+        clauses.append(Incident.severity.in_(filters.severities))
+    if filters.reported_from is not None:
+        clauses.append(Incident.reported_at >= filters.reported_from)
+    if filters.reported_to is not None:
+        clauses.append(Incident.reported_at <= filters.reported_to)
+    if filters.bbox is not None:
+        clauses.append(func.ST_Intersects(area_or_point(), queries.envelope(filters.bbox)))
+    if filters.near is not None:
+        near = filters.near
+        clauses.append(
+            func.ST_DWithin(
+                cast(area_or_point(), _GEOGRAPHY),
+                cast(queries.point(near.latitude, near.longitude), _GEOGRAPHY),
+                near.radius_m,
+            )
+        )
+    return clauses
+
 
 # Status changes an admin may make. ANALYZING, PLAN_PENDING and APPROVED belong to the
 # coordination workflow of later phases; records in them can still be progressed or closed.
@@ -32,14 +242,15 @@ TRANSITIONS: dict[IncidentStatus, frozenset[IncidentStatus]] = {
 }
 
 
-def _query():  # noqa: ANN202
+def detail_query():  # noqa: ANN201
+    """SELECT incidents with their department and evidence (the IncidentOut shape)."""
     return select(Incident).options(
         joinedload(Incident.department), selectinload(Incident.evidence)
     )
 
 
 def _load(session: Session, incident_id: uuid.UUID, *, for_update: bool = False) -> Incident:
-    statement = _query().where(Incident.id == incident_id)
+    statement = detail_query().where(Incident.id == incident_id)
     if for_update:
         statement = statement.with_for_update(of=Incident)
     incident = session.scalars(statement).unique().one_or_none()
@@ -96,25 +307,17 @@ def list_visible(
     session: Session,
     user: AuthenticatedUser,
     *,
-    status: IncidentStatus | None = None,
-    department_id: uuid.UUID | None = None,
+    filters: IncidentFilters | None = None,
     limit: int = 50,
     offset: int = 0,
 ) -> tuple[Sequence[Incident], int]:
-    filters = [
-        scope_filter(
-            user, department_column=Incident.department_id, owner_columns=[Incident.reported_by]
-        )
-    ]
-    if status is not None:
-        filters.append(Incident.status == status)
-    if department_id is not None:
-        filters.append(Incident.department_id == department_id)
-    total = session.scalar(select(func.count()).select_from(Incident).where(*filters)) or 0
+    """Incidents in the caller's scope matching `filters`, newest first."""
+    clauses = filter_clauses(user, filters or IncidentFilters())
+    total = session.scalar(select(func.count()).select_from(Incident).where(*clauses)) or 0
     items = (
         session.scalars(
-            _query()
-            .where(*filters)
+            detail_query()
+            .where(*clauses)
             .order_by(Incident.reported_at.desc(), Incident.id)
             .limit(limit)
             .offset(offset)

@@ -62,7 +62,7 @@ backend/
 ├── app/
 │   ├── main.py                  App factory: CORS, lifespan, exception handlers, routers
 │   ├── api/
-│   │   ├── deps.py              Shared dependencies (settings)
+│   │   ├── deps.py              Shared dependencies (settings, incident list filters)
 │   │   ├── root.py              GET /
 │   │   └── v1/
 │   │       ├── router.py        Collects all /api/v1 endpoint modules
@@ -108,6 +108,7 @@ backend/
 │   │                            planned_work_service.py, reports.py (shared helpers),
 │   │                            urban_state.py, reliability.py, dependency_graph.py,
 │   │                            impact_service.py (shared state, graph, potential impacts)
+│   │                            multi_incident_service.py (incident list for the agent)
 │   ├── repositories/
 │   └── utils/geo.py             GeoJSON <-> PostGIS conversion
 ├── alembic/
@@ -636,7 +637,9 @@ records; a central admin sees everything. Out-of-scope IDs get `403`. Nobody can
 status of a record they submitted (`403 own_submission`).
 
 Lists take `?status=REPORTED&department_id=<uuid>&limit=50&offset=0` and return
-`{"items": [...], "total": n, "limit": 50, "offset": 0}`, newest first.
+`{"items": [...], "total": n, "limit": 50, "offset": 0}`, newest first. The incident list
+also filters by lifecycle, department code, severity, reported date and location (see
+[Multi-incident management](#multi-incident-management)).
 
 ```bash
 curl -X POST http://127.0.0.1:8000/api/v1/incidents \
@@ -1118,6 +1121,70 @@ constraint allows exactly the one matching the type), `source_analysis_id`, `ris
 `immediate_review_required`, `model_name`, `ai_status`, `visibility` and `review_status`
 (`PENDING`). Each run is audited as `AGENT_DECISION_GENERATED`. Visibility works as for
 analyses: department admins see only decisions built within their own visibility.
+
+## Multi-incident management
+
+Prepares the many open incidents for coordinated decision-making. It reads existing tables
+only (`incidents`, `incident_analyses`, `agent_decisions`, `audit_logs`): no new table, no
+migration, and listing never analyses, decides, merges or changes anything.
+
+| Endpoint | Who | Returns |
+| --- | --- | --- |
+| `GET /api/v1/incidents` | Everyone, within scope | `Page[IncidentOut]`, newest first (default: every status) |
+| `GET /api/v1/decision-agent/incidents` | `SUBMISSION_REVIEW`, within scope | The unified list for the central agent (default: unresolved) |
+
+Both take the same filters (`app/api/deps.py: incident_filters`, validated by
+`IncidentFilters.build`). Repeat a list parameter to match any of its values.
+
+| Parameter | Meaning |
+| --- | --- |
+| `lifecycle` | `PENDING` (REPORTED, UNDER_REVIEW), `ACTIVE` (VERIFIED, ANALYZING, PLAN_PENDING, APPROVED, IN_PROGRESS), `UNRESOLVED` (both), `CLOSED` (RESOLVED, REJECTED, CLOSED), `ALL` |
+| `status` | Exact statuses. Given without `lifecycle`, the statuses alone decide |
+| `department` / `department_id` | Department codes (`WATER`, `ROADS_TRAFFIC`, `ELECTRICITY`, `WASTE_MANAGEMENT`) or IDs |
+| `severity` | `LOW`, `MEDIUM`, `HIGH`, `CRITICAL` |
+| `reported_from` / `reported_to` | ISO 8601 date-time, or a date (`2026-12-17`: the whole UTC day, inclusive) |
+| `bbox` | `min_lon,min_lat,max_lon,max_lat`: incidents whose point or drawn area meets the box |
+| `latitude` + `longitude` + `radius_m` | Incidents whose point or drawn area is within `radius_m` (at most 20 000) |
+| `sort` (decision list) | `newest` (default), `oldest`, `severity` (critical first), `distance` (needs a location filter) |
+| `limit` / `offset` | 1-200 (default 50) / 0+ |
+
+Invalid combinations answer `422` with a specific code: `invalid_date`, `invalid_date_range`,
+`status_outside_lifecycle`, `incomplete_location_filter`, `invalid_location`, `invalid_radius`,
+`invalid_bbox`, `conflicting_location_filters` (bbox and point together),
+`distance_sort_needs_location`; malformed values give `validation_error`.
+
+Each entry of the decision list (`app/schemas/multi_incident.py`):
+
+* `incident`: the same `IncidentOut` as `GET /incidents`; `lifecycle`; `distance_m` with a
+  location filter.
+* `analysis_state`: `COMPLETED`, `INCOMPLETE` (an analysis exists but lacks fields or holds
+  unknown values, listed in `analysis_issues`), `PENDING`, `FAILED`, `NOT_ANALYSED` or
+  `RESTRICTED` (built from records outside your access). `analysis` is a snapshot of the latest
+  visible analysis (category, departments, risk, confidence, review status, `stale` when the
+  incident changed afterwards). A malformed stored analysis never fails the list.
+* `latest_decision`: the central agent's latest visible decision, or `null`.
+* `possible_duplicates`: other unresolved incidents of the same department within 100 m and
+  24 h. They are flagged only, never merged or hidden: only an administrator can decide that
+  two reports are one incident.
+* `ready_for_decision` and `readiness_notes`: whether a complete, current, non-rejected
+  analysis exists. When it does not, the central agent can still decide; it runs a new
+  analysis first.
+
+The response also carries `total`, the applied `filters`, a `summary` (counts by status,
+department and lifecycle over all matches, not only the page) and `notes`. Each incident
+appears once: analyses, decisions and audit events are read in separate batch queries (a
+fixed nine queries per page), never joined into the incident rows.
+
+```bash
+curl -G http://127.0.0.1:8000/api/v1/decision-agent/incidents \
+  -H "Authorization: Bearer $ID_TOKEN" \
+  -d department=WATER -d department=ROADS_TRAFFIC -d severity=CRITICAL -d severity=HIGH \
+  -d reported_from=2026-12-01 -d latitude=13.0827 -d longitude=80.2707 -d radius_m=2000 \
+  -d sort=distance
+```
+
+`GET /api/v1/intelligence/analyses/recent` remains the dashboard feed of recent analyses
+(analysis-centred); the decision list is incident-centred.
 
 ## Run the server
 

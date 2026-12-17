@@ -190,6 +190,23 @@ class IncidentStatus(StrEnum):
     CLOSED = "CLOSED"
 
 
+class IncidentLifecycle(StrEnum):
+    """Groups of incident statuses, for filtering lists (not stored).
+
+    PENDING     REPORTED, UNDER_REVIEW: waiting for review
+    ACTIVE      VERIFIED, ANALYZING, PLAN_PENDING, APPROVED, IN_PROGRESS: being handled
+    UNRESOLVED  PENDING and ACTIVE together
+    CLOSED      RESOLVED, REJECTED, CLOSED
+    ALL         every status
+    """
+
+    PENDING = "PENDING"
+    ACTIVE = "ACTIVE"
+    UNRESOLVED = "UNRESOLVED"
+    CLOSED = "CLOSED"
+    ALL = "ALL"
+
+
 class Severity(StrEnum):
     LOW = "LOW"
     MEDIUM = "MEDIUM"
