@@ -8,7 +8,8 @@ import { AppButton, AppText, Divider } from '@/components/ui';
 import { theme } from '@/theme';
 
 export default function WelcomeScreen() {
-  const handleGetStarted = () => router.push('/login');
+  // Replace so the welcome screen is not kept in history behind the authenticated area.
+  const handleGetStarted = () => router.replace('/login');
 
   return (
     <ScreenContainer scrollable contentStyle={styles.content}>
