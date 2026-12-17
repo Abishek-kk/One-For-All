@@ -1,0 +1,695 @@
+{
+  "dataset_id": "urbanatc-city-blueprint",
+  "dataset_version": "1.0.0",
+  "crs": "EPSG:4326",
+  "layers": [
+    {
+      "id": "city-boundary",
+      "title": "City boundary",
+      "group": "master",
+      "department": "city",
+      "file": "city/city-boundary.geojson",
+      "geometryTypes": [
+        "Polygon"
+      ],
+      "featureTypes": [
+        "city_boundary"
+      ],
+      "description": "Administrative boundary of the simulated city. Every other feature lies inside it.",
+      "crs": "EPSG:4326",
+      "data_source": "simulated",
+      "feature_count": 1,
+      "feature_type_counts": {
+        "city_boundary": 1
+      },
+      "bbox": [
+        81.2,
+        13.4,
+        81.3108142,
+        13.4868197
+      ]
+    },
+    {
+      "id": "land-use",
+      "title": "Land use",
+      "group": "master",
+      "department": "city",
+      "file": "city/land-use.geojson",
+      "geometryTypes": [
+        "Polygon"
+      ],
+      "featureTypes": [
+        "land_use_parcel"
+      ],
+      "description": "Land-use parcels (city blocks between roads) classified by use.",
+      "crs": "EPSG:4326",
+      "data_source": "simulated",
+      "feature_count": 265,
+      "feature_type_counts": {
+        "land_use_parcel": 265
+      },
+      "bbox": [
+        81.2000462,
+        13.4000452,
+        81.310768,
+        13.4867745
+      ]
+    },
+    {
+      "id": "water-bodies",
+      "title": "Water bodies and drainage",
+      "group": "master",
+      "department": "city",
+      "file": "city/water-bodies.geojson",
+      "geometryTypes": [
+        "Polygon",
+        "LineString"
+      ],
+      "featureTypes": [
+        "river",
+        "lake",
+        "retention_pond",
+        "drainage_channel"
+      ],
+      "description": "River, lake, stormwater retention ponds and open drainage channels.",
+      "crs": "EPSG:4326",
+      "data_source": "simulated",
+      "feature_count": 7,
+      "feature_type_counts": {
+        "river": 1,
+        "lake": 1,
+        "retention_pond": 2,
+        "drainage_channel": 3
+      },
+      "bbox": [
+        81.2000923,
+        13.4058784,
+        81.3107218,
+        13.4781881
+      ]
+    },
+    {
+      "id": "districts",
+      "title": "Districts",
+      "group": "districts",
+      "department": "city",
+      "file": "city/districts.geojson",
+      "geometryTypes": [
+        "Polygon"
+      ],
+      "featureTypes": [
+        "district"
+      ],
+      "description": "Planning districts; every feature records the district it lies in.",
+      "crs": "EPSG:4326",
+      "data_source": "simulated",
+      "feature_count": 7,
+      "feature_type_counts": {
+        "district": 7
+      },
+      "bbox": [
+        81.2,
+        13.4,
+        81.3108142,
+        13.4868197
+      ]
+    },
+    {
+      "id": "road-segments",
+      "title": "Road segments",
+      "group": "roads",
+      "department": "roads_traffic",
+      "file": "roads/road-segments.geojson",
+      "geometryTypes": [
+        "LineString"
+      ],
+      "featureTypes": [
+        "road_segment"
+      ],
+      "description": "Road centrelines split at every junction. Each segment names its two junctions.",
+      "crs": "EPSG:4326",
+      "data_source": "simulated",
+      "feature_count": 547,
+      "feature_type_counts": {
+        "road_segment": 547
+      },
+      "bbox": [
+        81.2000923,
+        13.4000904,
+        81.3107218,
+        13.4867292
+      ]
+    },
+    {
+      "id": "junctions",
+      "title": "Junctions",
+      "group": "roads",
+      "department": "roads_traffic",
+      "file": "roads/junctions.geojson",
+      "geometryTypes": [
+        "Point"
+      ],
+      "featureTypes": [
+        "road_junction"
+      ],
+      "description": "Road network nodes: intersections, gateways and dead ends.",
+      "minZoom": 14,
+      "crs": "EPSG:4326",
+      "data_source": "simulated",
+      "feature_count": 305,
+      "feature_type_counts": {
+        "road_junction": 305
+      },
+      "bbox": [
+        81.2000923,
+        13.4000904,
+        81.3107218,
+        13.4867292
+      ]
+    },
+    {
+      "id": "traffic-infrastructure",
+      "title": "Traffic infrastructure",
+      "group": "traffic",
+      "department": "roads_traffic",
+      "file": "roads/traffic-infrastructure.geojson",
+      "geometryTypes": [
+        "Point",
+        "LineString",
+        "Polygon"
+      ],
+      "featureTypes": [
+        "traffic_signal",
+        "roundabout",
+        "bridge",
+        "flyover",
+        "underpass",
+        "road_construction",
+        "traffic_monitoring_point",
+        "parking_area"
+      ],
+      "description": "Traffic control and road structures, each tied to junctions or road segments.",
+      "crs": "EPSG:4326",
+      "data_source": "simulated",
+      "feature_count": 173,
+      "feature_type_counts": {
+        "traffic_signal": 67,
+        "roundabout": 4,
+        "bridge": 7,
+        "flyover": 10,
+        "underpass": 9,
+        "road_construction": 29,
+        "traffic_monitoring_point": 39,
+        "parking_area": 8
+      },
+      "bbox": [
+        81.2035091,
+        13.4022248,
+        81.307305,
+        13.4833831
+      ]
+    },
+    {
+      "id": "water-pipelines",
+      "title": "Water pipelines",
+      "group": "water",
+      "department": "water",
+      "file": "water/water-pipelines.geojson",
+      "geometryTypes": [
+        "LineString"
+      ],
+      "featureTypes": [
+        "water_pipeline"
+      ],
+      "description": "Raw-water, treated-water, trunk, secondary and distribution pipelines.",
+      "crs": "EPSG:4326",
+      "data_source": "simulated",
+      "feature_count": 542,
+      "feature_type_counts": {
+        "water_pipeline": 542
+      },
+      "bbox": [
+        81.2054576,
+        13.4053448,
+        81.3053566,
+        13.4814772
+      ]
+    },
+    {
+      "id": "water-network-nodes",
+      "title": "Pipeline junctions",
+      "group": "water",
+      "department": "water",
+      "file": "water/water-network-nodes.geojson",
+      "geometryTypes": [
+        "Point"
+      ],
+      "featureTypes": [
+        "water_network_node"
+      ],
+      "description": "Pipeline junctions and end points of the water network.",
+      "minZoom": 15,
+      "crs": "EPSG:4326",
+      "data_source": "simulated",
+      "feature_count": 300,
+      "feature_type_counts": {
+        "water_network_node": 300
+      },
+      "bbox": [
+        81.2054576,
+        13.4053448,
+        81.3053566,
+        13.4814772
+      ]
+    },
+    {
+      "id": "water-facilities",
+      "title": "Water facilities",
+      "group": "water",
+      "department": "water",
+      "file": "water/water-facilities.geojson",
+      "geometryTypes": [
+        "Point",
+        "Polygon"
+      ],
+      "featureTypes": [
+        "water_treatment_plant",
+        "raw_water_intake",
+        "water_storage_tank",
+        "water_pumping_station",
+        "water_valve",
+        "water_distribution_point"
+      ],
+      "description": "Treatment plant, intake, storage tanks, pumping stations, valves and distribution points.",
+      "crs": "EPSG:4326",
+      "data_source": "simulated",
+      "feature_count": 266,
+      "feature_type_counts": {
+        "water_treatment_plant": 1,
+        "raw_water_intake": 1,
+        "water_storage_tank": 9,
+        "water_pumping_station": 4,
+        "water_valve": 239,
+        "water_distribution_point": 12
+      },
+      "bbox": [
+        81.2054576,
+        13.4053448,
+        81.3053566,
+        13.4814748
+      ]
+    },
+    {
+      "id": "water-connections",
+      "title": "Water supply connections",
+      "group": "water",
+      "department": "water",
+      "file": "water/water-connections.geojson",
+      "geometryTypes": [
+        "LineString"
+      ],
+      "featureTypes": [
+        "water_supply_connection"
+      ],
+      "description": "Service connections from distribution pipelines to consumer facilities.",
+      "minZoom": 14,
+      "crs": "EPSG:4326",
+      "data_source": "simulated",
+      "feature_count": 142,
+      "feature_type_counts": {
+        "water_supply_connection": 142
+      },
+      "bbox": [
+        81.2067453,
+        13.405782,
+        81.3043856,
+        13.4810945
+      ]
+    },
+    {
+      "id": "power-lines",
+      "title": "Power lines and cables",
+      "group": "electricity",
+      "department": "electricity",
+      "file": "electricity/power-lines.geojson",
+      "geometryTypes": [
+        "LineString"
+      ],
+      "featureTypes": [
+        "power_line"
+      ],
+      "description": "Transmission lines, sub-transmission lines, overhead distribution lines and underground cables.",
+      "crs": "EPSG:4326",
+      "data_source": "simulated",
+      "feature_count": 546,
+      "feature_type_counts": {
+        "power_line": 546
+      },
+      "bbox": [
+        81.2056331,
+        13.4000904,
+        81.3051811,
+        13.4813935
+      ]
+    },
+    {
+      "id": "electricity-network-nodes",
+      "title": "Electrical network nodes",
+      "group": "electricity",
+      "department": "electricity",
+      "file": "electricity/electricity-network-nodes.geojson",
+      "geometryTypes": [
+        "Point"
+      ],
+      "featureTypes": [
+        "electricity_network_node"
+      ],
+      "description": "11 kV network junctions, including normally-open points between feeders.",
+      "minZoom": 15,
+      "crs": "EPSG:4326",
+      "data_source": "simulated",
+      "feature_count": 297,
+      "feature_type_counts": {
+        "electricity_network_node": 297
+      },
+      "bbox": [
+        81.2056331,
+        13.4000904,
+        81.3051811,
+        13.4813173
+      ]
+    },
+    {
+      "id": "electricity-facilities",
+      "title": "Electricity facilities",
+      "group": "electricity",
+      "department": "electricity",
+      "file": "electricity/electricity-facilities.geojson",
+      "geometryTypes": [
+        "Point",
+        "Polygon"
+      ],
+      "featureTypes": [
+        "power_supply_facility",
+        "substation",
+        "transformer",
+        "electricity_distribution_point"
+      ],
+      "description": "Grid supply point, solar park, substations, transformers and distribution points.",
+      "crs": "EPSG:4326",
+      "data_source": "simulated",
+      "feature_count": 584,
+      "feature_type_counts": {
+        "power_supply_facility": 2,
+        "substation": 11,
+        "transformer": 507,
+        "electricity_distribution_point": 64
+      },
+      "bbox": [
+        81.2056331,
+        13.4055167,
+        81.3051811,
+        13.481303
+      ]
+    },
+    {
+      "id": "electricity-connections",
+      "title": "Electricity service connections",
+      "group": "electricity",
+      "department": "electricity",
+      "file": "electricity/electricity-connections.geojson",
+      "geometryTypes": [
+        "LineString"
+      ],
+      "featureTypes": [
+        "electricity_service_connection"
+      ],
+      "description": "Supply connections from the network to consumer facilities.",
+      "minZoom": 14,
+      "crs": "EPSG:4326",
+      "data_source": "simulated",
+      "feature_count": 135,
+      "feature_type_counts": {
+        "electricity_service_connection": 135
+      },
+      "bbox": [
+        81.2067453,
+        13.4055167,
+        81.3051811,
+        13.481303
+      ]
+    },
+    {
+      "id": "waste-collection-points",
+      "title": "Waste collection points",
+      "group": "waste",
+      "department": "waste",
+      "file": "waste/waste-collection-points.geojson",
+      "geometryTypes": [
+        "Point"
+      ],
+      "featureTypes": [
+        "waste_bin",
+        "community_collection_point"
+      ],
+      "description": "Public bins and community collection points.",
+      "minZoom": 14,
+      "crs": "EPSG:4326",
+      "data_source": "simulated",
+      "feature_count": 555,
+      "feature_type_counts": {
+        "waste_bin": 525,
+        "community_collection_point": 30
+      },
+      "bbox": [
+        81.2061871,
+        13.4060593,
+        81.3048781,
+        13.4796232
+      ]
+    },
+    {
+      "id": "waste-facilities",
+      "title": "Waste facilities",
+      "group": "waste",
+      "department": "waste",
+      "file": "waste/waste-facilities.geojson",
+      "geometryTypes": [
+        "Point",
+        "Polygon"
+      ],
+      "featureTypes": [
+        "waste_transfer_station",
+        "waste_processing_facility",
+        "recycling_centre",
+        "landfill"
+      ],
+      "description": "Transfer stations, processing plant, recycling centres and the landfill.",
+      "crs": "EPSG:4326",
+      "data_source": "simulated",
+      "feature_count": 7,
+      "feature_type_counts": {
+        "waste_transfer_station": 3,
+        "waste_processing_facility": 1,
+        "recycling_centre": 2,
+        "landfill": 1
+      },
+      "bbox": [
+        81.2106197,
+        13.405788,
+        81.3048579,
+        13.4746107
+      ]
+    },
+    {
+      "id": "waste-routes",
+      "title": "Waste collection routes",
+      "group": "waste",
+      "department": "waste",
+      "file": "waste/waste-routes.geojson",
+      "geometryTypes": [
+        "LineString"
+      ],
+      "featureTypes": [
+        "waste_collection_route"
+      ],
+      "description": "Collection and transfer-haul routes along the road network.",
+      "crs": "EPSG:4326",
+      "data_source": "simulated",
+      "feature_count": 20,
+      "feature_type_counts": {
+        "waste_collection_route": 20
+      },
+      "bbox": [
+        81.2055407,
+        13.4054262,
+        81.3052735,
+        13.4813935
+      ]
+    },
+    {
+      "id": "educational-institutions",
+      "title": "Educational institutions",
+      "group": "educational",
+      "department": "facilities",
+      "file": "facilities/educational-institutions.geojson",
+      "geometryTypes": [
+        "Point",
+        "Polygon"
+      ],
+      "featureTypes": [
+        "school",
+        "college",
+        "university"
+      ],
+      "description": "Schools, colleges and universities.",
+      "crs": "EPSG:4326",
+      "data_source": "simulated",
+      "feature_count": 36,
+      "feature_type_counts": {
+        "university": 2,
+        "college": 4,
+        "school": 30
+      },
+      "bbox": [
+        81.2106141,
+        13.4057938,
+        81.3043856,
+        13.4808961
+      ]
+    },
+    {
+      "id": "healthcare-facilities",
+      "title": "Healthcare facilities",
+      "group": "healthcare",
+      "department": "facilities",
+      "file": "facilities/healthcare-facilities.geojson",
+      "geometryTypes": [
+        "Point",
+        "Polygon"
+      ],
+      "featureTypes": [
+        "hospital",
+        "clinic",
+        "primary_health_centre"
+      ],
+      "description": "Hospitals, clinics and primary health centres.",
+      "crs": "EPSG:4326",
+      "data_source": "simulated",
+      "feature_count": 30,
+      "feature_type_counts": {
+        "hospital": 5,
+        "clinic": 18,
+        "primary_health_centre": 7
+      },
+      "bbox": [
+        81.2067453,
+        13.4058874,
+        81.3046732,
+        13.478163
+      ]
+    },
+    {
+      "id": "commercial-facilities",
+      "title": "Commercial facilities",
+      "group": "commercial",
+      "department": "facilities",
+      "file": "facilities/commercial-facilities.geojson",
+      "geometryTypes": [
+        "Point",
+        "Polygon"
+      ],
+      "featureTypes": [
+        "shopping_mall",
+        "market",
+        "hotel",
+        "restaurant"
+      ],
+      "description": "Shopping malls, markets, hotels and restaurants.",
+      "crs": "EPSG:4326",
+      "data_source": "simulated",
+      "feature_count": 70,
+      "feature_type_counts": {
+        "shopping_mall": 4,
+        "market": 5,
+        "hotel": 16,
+        "restaurant": 45
+      },
+      "bbox": [
+        81.2078592,
+        13.405788,
+        81.3048165,
+        13.4810945
+      ]
+    },
+    {
+      "id": "public-facilities",
+      "title": "Public facilities",
+      "group": "public",
+      "department": "facilities",
+      "file": "facilities/public-facilities.geojson",
+      "geometryTypes": [
+        "Point",
+        "Polygon"
+      ],
+      "featureTypes": [
+        "park",
+        "government_office",
+        "police_station",
+        "fire_station",
+        "public_building"
+      ],
+      "description": "Parks, government offices, police and fire stations, libraries, halls, post offices, stadium.",
+      "crs": "EPSG:4326",
+      "data_source": "simulated",
+      "feature_count": 46,
+      "feature_type_counts": {
+        "park": 13,
+        "government_office": 8,
+        "police_station": 8,
+        "fire_station": 5,
+        "public_building": 12
+      },
+      "bbox": [
+        81.2086158,
+        13.4078482,
+        81.3017566,
+        13.4810317
+      ]
+    },
+    {
+      "id": "transport-facilities",
+      "title": "Transport facilities",
+      "group": "transport",
+      "department": "facilities",
+      "file": "facilities/transport-facilities.geojson",
+      "geometryTypes": [
+        "Point",
+        "Polygon",
+        "LineString"
+      ],
+      "featureTypes": [
+        "railway_line",
+        "railway_station",
+        "bus_station",
+        "bus_stop"
+      ],
+      "description": "Railway line and stations, bus stations and bus stops.",
+      "crs": "EPSG:4326",
+      "data_source": "simulated",
+      "feature_count": 139,
+      "feature_type_counts": {
+        "railway_line": 1,
+        "railway_station": 3,
+        "bus_station": 3,
+        "bus_stop": 132
+      },
+      "bbox": [
+        81.2000923,
+        13.4052634,
+        81.3107218,
+        13.4815562
+      ]
+    }
+  ]
+}

@@ -1,0 +1,3 @@
+{"type":"FeatureCollection","name":"city-boundary","features":[
+{"type":"Feature","id":"CITY-NVP","geometry":{"type":"Polygon","coordinates":[[[81.2083111,13.4],[81.3025031,13.4],[81.3108142,13.4081393],[81.3108142,13.4786803],[81.3025031,13.4868197],[81.2083111,13.4868197],[81.2,13.4786803],[81.2,13.4081393],[81.2083111,13.4]]]},"properties":{"id":"CITY-NVP","feature_type":"city_boundary","name":"Navapura (simulated city)","district_id":"CITY-NVP","city_code":"NVP","area_km2":113.58,"perimeter_km":41.1,"population_simulated":1240000,"data_source":"simulated"}}
+]}

@@ -1,0 +1,4119 @@
+{
+  "dataset_id": "urbanatc-city-blueprint",
+  "dataset_version": "1.0.0",
+  "crs": "EPSG:4326",
+  "common_properties": [
+    {
+      "name": "id",
+      "type": "string",
+      "required": true,
+      "description": "Unique, stable feature ID. Prefixes indicate the feature type (for example RD-, WP-, EDU-SCH-)."
+    },
+    {
+      "name": "feature_type",
+      "type": "string",
+      "required": true,
+      "description": "Feature type; one of the types in this dictionary."
+    },
+    {
+      "name": "name",
+      "type": "string",
+      "required": true,
+      "description": "Human-readable name."
+    },
+    {
+      "name": "district_id",
+      "type": "string",
+      "required": true,
+      "description": "District that contains the feature (its midpoint for lines). City-wide features use the city ID.",
+      "references": [
+        "district",
+        "city_boundary"
+      ]
+    },
+    {
+      "name": "data_source",
+      "type": "string",
+      "required": true,
+      "description": "Provenance. Every generated feature is \"simulated\".",
+      "enum": [
+        "simulated",
+        "imported",
+        "surveyed",
+        "external"
+      ]
+    }
+  ],
+  "feature_types": [
+    {
+      "feature_type": "city_boundary",
+      "label": "City boundary",
+      "layer": "city-boundary",
+      "geometry": [
+        "Polygon"
+      ],
+      "description": "Administrative boundary of the simulated city.",
+      "properties": [
+        {
+          "name": "city_code",
+          "type": "string",
+          "required": true,
+          "description": "Short city code."
+        },
+        {
+          "name": "area_km2",
+          "type": "number",
+          "required": true,
+          "description": "Area inside the boundary.",
+          "unit": "km²"
+        },
+        {
+          "name": "perimeter_km",
+          "type": "number",
+          "required": true,
+          "description": "Boundary length.",
+          "unit": "km"
+        },
+        {
+          "name": "population_simulated",
+          "type": "integer",
+          "required": true,
+          "description": "Simulated resident population."
+        }
+      ]
+    },
+    {
+      "feature_type": "district",
+      "label": "District",
+      "layer": "districts",
+      "geometry": [
+        "Polygon"
+      ],
+      "description": "Planning district. District polygons tile the city boundary without gaps or overlaps.",
+      "properties": [
+        {
+          "name": "district_code",
+          "type": "string",
+          "required": true,
+          "description": "Short district code."
+        },
+        {
+          "name": "district_type",
+          "type": "string",
+          "required": true,
+          "description": "Main function of the district.",
+          "enum": [
+            "residential",
+            "commercial",
+            "industrial",
+            "educational",
+            "healthcare",
+            "central_business",
+            "public_infrastructure"
+          ]
+        },
+        {
+          "name": "locality_name",
+          "type": "string",
+          "required": true,
+          "description": "Local name of the area."
+        },
+        {
+          "name": "area_km2",
+          "type": "number",
+          "required": true,
+          "description": "District area.",
+          "unit": "km²"
+        },
+        {
+          "name": "population_simulated",
+          "type": "integer",
+          "required": true,
+          "description": "Simulated resident population."
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "required": true,
+          "description": "Short description."
+        }
+      ]
+    },
+    {
+      "feature_type": "land_use_parcel",
+      "label": "Land-use parcel",
+      "layer": "land-use",
+      "geometry": [
+        "Polygon"
+      ],
+      "description": "A city block (the land between roads) classified by its main use.",
+      "properties": [
+        {
+          "name": "land_use_class",
+          "type": "string",
+          "required": true,
+          "description": "Land-use class.",
+          "enum": [
+            "residential_high_density",
+            "residential_low_density",
+            "mixed_use",
+            "commercial",
+            "central_business",
+            "industrial",
+            "institutional",
+            "healthcare",
+            "public_utility",
+            "government",
+            "park_recreation",
+            "riverfront_green",
+            "open_land",
+            "transport"
+          ]
+        },
+        {
+          "name": "area_m2",
+          "type": "number",
+          "required": true,
+          "description": "Parcel area.",
+          "unit": "m²"
+        },
+        {
+          "name": "block_ref",
+          "type": "string",
+          "required": true,
+          "description": "Grid cell reference of the block (column-row)."
+        }
+      ]
+    },
+    {
+      "feature_type": "river",
+      "label": "River",
+      "layer": "water-bodies",
+      "geometry": [
+        "Polygon"
+      ],
+      "description": "River channel polygon.",
+      "properties": [
+        {
+          "name": "width_m",
+          "type": "number",
+          "required": true,
+          "description": "Typical channel width.",
+          "unit": "m"
+        },
+        {
+          "name": "length_km",
+          "type": "number",
+          "required": true,
+          "description": "Length within the city.",
+          "unit": "km"
+        },
+        {
+          "name": "flow_direction",
+          "type": "string",
+          "required": true,
+          "description": "Direction of flow."
+        }
+      ]
+    },
+    {
+      "feature_type": "lake",
+      "label": "Lake",
+      "layer": "water-bodies",
+      "geometry": [
+        "Polygon"
+      ],
+      "description": "Lake or large tank.",
+      "properties": [
+        {
+          "name": "area_m2",
+          "type": "number",
+          "required": true,
+          "description": "Surface area.",
+          "unit": "m²"
+        },
+        {
+          "name": "max_depth_m",
+          "type": "number",
+          "required": true,
+          "description": "Maximum depth.",
+          "unit": "m"
+        },
+        {
+          "name": "use",
+          "type": "string",
+          "required": true,
+          "description": "Main use."
+        }
+      ]
+    },
+    {
+      "feature_type": "retention_pond",
+      "label": "Stormwater retention pond",
+      "layer": "water-bodies",
+      "geometry": [
+        "Polygon"
+      ],
+      "description": "Pond that holds stormwater during heavy rain.",
+      "properties": [
+        {
+          "name": "area_m2",
+          "type": "number",
+          "required": true,
+          "description": "Surface area.",
+          "unit": "m²"
+        },
+        {
+          "name": "capacity_m3",
+          "type": "number",
+          "required": true,
+          "description": "Storage capacity.",
+          "unit": "m³"
+        }
+      ]
+    },
+    {
+      "feature_type": "drainage_channel",
+      "label": "Drainage channel",
+      "layer": "water-bodies",
+      "geometry": [
+        "LineString"
+      ],
+      "description": "Open stormwater drainage channel.",
+      "properties": [
+        {
+          "name": "channel_type",
+          "type": "string",
+          "required": true,
+          "description": "Construction.",
+          "enum": [
+            "lined",
+            "unlined"
+          ]
+        },
+        {
+          "name": "width_m",
+          "type": "number",
+          "required": true,
+          "description": "Channel width.",
+          "unit": "m"
+        },
+        {
+          "name": "length_m",
+          "type": "number",
+          "required": true,
+          "description": "Channel length.",
+          "unit": "m"
+        },
+        {
+          "name": "outfall_feature_id",
+          "type": "string",
+          "required": true,
+          "description": "Water body the channel drains into.",
+          "references": [
+            "river",
+            "lake"
+          ]
+        }
+      ]
+    },
+    {
+      "feature_type": "road_segment",
+      "label": "Road segment",
+      "layer": "road-segments",
+      "geometry": [
+        "LineString"
+      ],
+      "description": "Road centreline between two junctions. Its first and last vertices are the junction points.",
+      "topology": {
+        "startField": "from_junction_id",
+        "endField": "to_junction_id",
+        "nodeListField": "connected_segment_ids"
+      },
+      "properties": [
+        {
+          "name": "road_id",
+          "type": "string",
+          "required": true,
+          "description": "ID of the named road this segment belongs to."
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "required": true,
+          "description": "Road category.",
+          "enum": [
+            "national_highway",
+            "major_arterial",
+            "secondary",
+            "residential",
+            "service",
+            "local_street"
+          ]
+        },
+        {
+          "name": "width_m",
+          "type": "number",
+          "required": true,
+          "description": "Carriageway width.",
+          "unit": "m"
+        },
+        {
+          "name": "lanes",
+          "type": "integer",
+          "required": true,
+          "description": "Total lane count (both directions)."
+        },
+        {
+          "name": "speed_limit_kmh",
+          "type": "integer",
+          "required": true,
+          "description": "Speed limit.",
+          "unit": "km/h"
+        },
+        {
+          "name": "surface",
+          "type": "string",
+          "required": true,
+          "description": "Surface material.",
+          "enum": [
+            "asphalt",
+            "concrete",
+            "paver_block"
+          ]
+        },
+        {
+          "name": "one_way",
+          "type": "boolean",
+          "required": true,
+          "description": "Whether traffic flows in one direction only."
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "description": "Current simulated status.",
+          "enum": [
+            "open",
+            "under_maintenance",
+            "under_construction",
+            "closed"
+          ]
+        },
+        {
+          "name": "from_junction_id",
+          "type": "string",
+          "required": true,
+          "description": "Junction at the first vertex.",
+          "references": [
+            "road_junction"
+          ]
+        },
+        {
+          "name": "to_junction_id",
+          "type": "string",
+          "required": true,
+          "description": "Junction at the last vertex.",
+          "references": [
+            "road_junction"
+          ]
+        },
+        {
+          "name": "length_m",
+          "type": "number",
+          "required": true,
+          "description": "Segment length.",
+          "unit": "m"
+        },
+        {
+          "name": "structure_ids",
+          "type": "string[]",
+          "required": true,
+          "description": "Bridges, flyovers and underpasses on this segment.",
+          "references": [
+            "bridge",
+            "flyover",
+            "underpass"
+          ]
+        }
+      ]
+    },
+    {
+      "feature_type": "road_junction",
+      "label": "Road junction",
+      "layer": "junctions",
+      "geometry": [
+        "Point"
+      ],
+      "description": "Node of the road network where segments meet.",
+      "properties": [
+        {
+          "name": "junction_type",
+          "type": "string",
+          "required": true,
+          "description": "Junction form.",
+          "enum": [
+            "crossroads",
+            "t_junction",
+            "multi_leg",
+            "interchange",
+            "city_gateway",
+            "dead_end"
+          ]
+        },
+        {
+          "name": "control_type",
+          "type": "string",
+          "required": true,
+          "description": "Traffic control.",
+          "enum": [
+            "traffic_signal",
+            "roundabout",
+            "grade_separated",
+            "priority_give_way",
+            "none"
+          ]
+        },
+        {
+          "name": "leg_count",
+          "type": "integer",
+          "required": true,
+          "description": "Number of road segments meeting here."
+        },
+        {
+          "name": "connected_segment_ids",
+          "type": "string[]",
+          "required": true,
+          "description": "Road segments that start or end here.",
+          "references": [
+            "road_segment"
+          ]
+        },
+        {
+          "name": "connected_road_names",
+          "type": "string[]",
+          "required": true,
+          "description": "Names of the roads that meet here."
+        }
+      ]
+    },
+    {
+      "feature_type": "traffic_signal",
+      "label": "Traffic signal",
+      "layer": "traffic-infrastructure",
+      "geometry": [
+        "Point"
+      ],
+      "description": "Signal installation controlling a junction.",
+      "properties": [
+        {
+          "name": "junction_id",
+          "type": "string",
+          "required": true,
+          "description": "Controlled junction.",
+          "references": [
+            "road_junction"
+          ]
+        },
+        {
+          "name": "signal_type",
+          "type": "string",
+          "required": true,
+          "description": "Control strategy.",
+          "enum": [
+            "fixed_time",
+            "actuated",
+            "adaptive"
+          ]
+        },
+        {
+          "name": "phase_count",
+          "type": "integer",
+          "required": true,
+          "description": "Number of signal phases."
+        },
+        {
+          "name": "pedestrian_crossing",
+          "type": "boolean",
+          "required": true,
+          "description": "Pedestrian phase present."
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "description": "Operating status.",
+          "enum": [
+            "operational",
+            "under_maintenance",
+            "faulty",
+            "planned",
+            "decommissioned"
+          ]
+        }
+      ]
+    },
+    {
+      "feature_type": "roundabout",
+      "label": "Roundabout",
+      "layer": "traffic-infrastructure",
+      "geometry": [
+        "Point"
+      ],
+      "description": "Roundabout at a junction.",
+      "properties": [
+        {
+          "name": "junction_id",
+          "type": "string",
+          "required": true,
+          "description": "Junction formed by the roundabout.",
+          "references": [
+            "road_junction"
+          ]
+        },
+        {
+          "name": "diameter_m",
+          "type": "number",
+          "required": true,
+          "description": "Inscribed circle diameter.",
+          "unit": "m"
+        },
+        {
+          "name": "circulating_lanes",
+          "type": "integer",
+          "required": true,
+          "description": "Lanes on the circulating carriageway."
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "description": "Operating status.",
+          "enum": [
+            "operational",
+            "under_maintenance",
+            "faulty",
+            "planned",
+            "decommissioned"
+          ]
+        }
+      ]
+    },
+    {
+      "feature_type": "bridge",
+      "label": "Bridge",
+      "layer": "traffic-infrastructure",
+      "geometry": [
+        "LineString"
+      ],
+      "description": "Road bridge. The line is the bridge deck along the road.",
+      "properties": [
+        {
+          "name": "road_segment_ids",
+          "type": "string[]",
+          "required": true,
+          "description": "Road segments carried by the bridge.",
+          "references": [
+            "road_segment"
+          ]
+        },
+        {
+          "name": "crosses_feature_id",
+          "type": "string",
+          "required": true,
+          "description": "Feature crossed.",
+          "references": [
+            "river",
+            "railway_line",
+            "drainage_channel"
+          ]
+        },
+        {
+          "name": "length_m",
+          "type": "number",
+          "required": true,
+          "description": "Bridge length.",
+          "unit": "m"
+        },
+        {
+          "name": "deck_width_m",
+          "type": "number",
+          "required": true,
+          "description": "Deck width.",
+          "unit": "m"
+        },
+        {
+          "name": "structure_type",
+          "type": "string",
+          "required": true,
+          "description": "Structural form.",
+          "enum": [
+            "beam",
+            "box_girder",
+            "arch",
+            "cable_stayed"
+          ]
+        },
+        {
+          "name": "year_built",
+          "type": "integer",
+          "required": true,
+          "description": "Year built."
+        },
+        {
+          "name": "load_rating_tonnes",
+          "type": "number",
+          "required": true,
+          "description": "Maximum load rating.",
+          "unit": "t"
+        },
+        {
+          "name": "last_inspection",
+          "type": "date",
+          "required": true,
+          "description": "Date of the last structural inspection (YYYY-MM-DD)."
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "description": "Operating status.",
+          "enum": [
+            "operational",
+            "under_maintenance",
+            "faulty",
+            "planned",
+            "decommissioned"
+          ]
+        }
+      ]
+    },
+    {
+      "feature_type": "flyover",
+      "label": "Flyover",
+      "layer": "traffic-infrastructure",
+      "geometry": [
+        "LineString"
+      ],
+      "description": "Elevated road carrying a highway over a junction (grade separation).",
+      "properties": [
+        {
+          "name": "junction_id",
+          "type": "string",
+          "required": true,
+          "description": "Grade-separated junction.",
+          "references": [
+            "road_junction"
+          ]
+        },
+        {
+          "name": "road_segment_ids",
+          "type": "string[]",
+          "required": true,
+          "description": "Road segments carried by the flyover.",
+          "references": [
+            "road_segment"
+          ]
+        },
+        {
+          "name": "length_m",
+          "type": "number",
+          "required": true,
+          "description": "Length.",
+          "unit": "m"
+        },
+        {
+          "name": "lanes",
+          "type": "integer",
+          "required": true,
+          "description": "Lanes on the flyover."
+        },
+        {
+          "name": "year_built",
+          "type": "integer",
+          "required": true,
+          "description": "Year built."
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "description": "Operating status.",
+          "enum": [
+            "operational",
+            "under_maintenance",
+            "faulty",
+            "planned",
+            "decommissioned"
+          ]
+        }
+      ]
+    },
+    {
+      "feature_type": "underpass",
+      "label": "Underpass",
+      "layer": "traffic-infrastructure",
+      "geometry": [
+        "LineString"
+      ],
+      "description": "Road passing under the railway.",
+      "properties": [
+        {
+          "name": "road_segment_ids",
+          "type": "string[]",
+          "required": true,
+          "description": "Road segments in the underpass.",
+          "references": [
+            "road_segment"
+          ]
+        },
+        {
+          "name": "crosses_feature_id",
+          "type": "string",
+          "required": true,
+          "description": "Feature passed under.",
+          "references": [
+            "railway_line"
+          ]
+        },
+        {
+          "name": "length_m",
+          "type": "number",
+          "required": true,
+          "description": "Length.",
+          "unit": "m"
+        },
+        {
+          "name": "clearance_m",
+          "type": "number",
+          "required": true,
+          "description": "Vertical clearance.",
+          "unit": "m"
+        },
+        {
+          "name": "flood_pump",
+          "type": "boolean",
+          "required": true,
+          "description": "Stormwater pump installed (underpasses flood in heavy rain)."
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "description": "Operating status.",
+          "enum": [
+            "operational",
+            "under_maintenance",
+            "faulty",
+            "planned",
+            "decommissioned"
+          ]
+        }
+      ]
+    },
+    {
+      "feature_type": "road_construction",
+      "label": "Road construction",
+      "layer": "traffic-infrastructure",
+      "geometry": [
+        "Point"
+      ],
+      "description": "Active or planned road works on a segment.",
+      "properties": [
+        {
+          "name": "road_segment_id",
+          "type": "string",
+          "required": true,
+          "description": "Affected road segment.",
+          "references": [
+            "road_segment"
+          ]
+        },
+        {
+          "name": "work_type",
+          "type": "string",
+          "required": true,
+          "description": "Kind of work.",
+          "enum": [
+            "resurfacing",
+            "widening",
+            "drainage_works",
+            "utility_works",
+            "junction_improvement"
+          ]
+        },
+        {
+          "name": "executing_department",
+          "type": "string",
+          "required": true,
+          "description": "Department doing the work.",
+          "enum": [
+            "roads_traffic",
+            "water",
+            "electricity",
+            "waste"
+          ]
+        },
+        {
+          "name": "start_date",
+          "type": "date",
+          "required": true,
+          "description": "Start date (YYYY-MM-DD)."
+        },
+        {
+          "name": "expected_end_date",
+          "type": "date",
+          "required": true,
+          "description": "Expected completion date (YYYY-MM-DD)."
+        },
+        {
+          "name": "lane_closure",
+          "type": "string",
+          "required": true,
+          "description": "Traffic restriction.",
+          "enum": [
+            "none",
+            "partial",
+            "full"
+          ]
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "description": "Works status.",
+          "enum": [
+            "planned",
+            "in_progress"
+          ]
+        }
+      ]
+    },
+    {
+      "feature_type": "traffic_monitoring_point",
+      "label": "Traffic monitoring point",
+      "layer": "traffic-infrastructure",
+      "geometry": [
+        "Point"
+      ],
+      "description": "Camera or counter that observes traffic.",
+      "properties": [
+        {
+          "name": "monitor_type",
+          "type": "string",
+          "required": true,
+          "description": "Device type.",
+          "enum": [
+            "cctv_camera",
+            "vehicle_counter",
+            "speed_camera"
+          ]
+        },
+        {
+          "name": "road_segment_id",
+          "type": "string",
+          "required": true,
+          "description": "Observed road segment.",
+          "references": [
+            "road_segment"
+          ]
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "description": "Operating status.",
+          "enum": [
+            "operational",
+            "under_maintenance",
+            "faulty",
+            "planned",
+            "decommissioned"
+          ]
+        }
+      ]
+    },
+    {
+      "feature_type": "parking_area",
+      "label": "Parking area",
+      "layer": "traffic-infrastructure",
+      "geometry": [
+        "Polygon"
+      ],
+      "description": "Off-street public parking.",
+      "properties": [
+        {
+          "name": "parking_type",
+          "type": "string",
+          "required": true,
+          "description": "Parking form.",
+          "enum": [
+            "surface",
+            "multi_level"
+          ]
+        },
+        {
+          "name": "capacity",
+          "type": "integer",
+          "required": true,
+          "description": "Number of car spaces."
+        },
+        {
+          "name": "fee_required",
+          "type": "boolean",
+          "required": true,
+          "description": "Paid parking."
+        },
+        {
+          "name": "access_road_segment_id",
+          "type": "string",
+          "required": true,
+          "description": "Road segment giving access.",
+          "references": [
+            "road_segment"
+          ]
+        },
+        {
+          "name": "area_m2",
+          "type": "number",
+          "required": true,
+          "description": "Footprint area.",
+          "unit": "m²"
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "description": "Operating status.",
+          "enum": [
+            "operational",
+            "under_construction",
+            "temporarily_closed"
+          ]
+        }
+      ]
+    },
+    {
+      "feature_type": "water_pipeline",
+      "label": "Water pipeline",
+      "layer": "water-pipelines",
+      "geometry": [
+        "LineString"
+      ],
+      "description": "Pipe between two network nodes (junctions or facilities).",
+      "topology": {
+        "startField": "from_node_id",
+        "endField": "to_node_id",
+        "nodeListField": "connected_pipeline_ids"
+      },
+      "properties": [
+        {
+          "name": "pipeline_type",
+          "type": "string",
+          "required": true,
+          "description": "Role in the network.",
+          "enum": [
+            "raw_water_main",
+            "treated_water_main",
+            "trunk_main",
+            "secondary_main",
+            "distribution_main",
+            "tank_connection"
+          ]
+        },
+        {
+          "name": "diameter_mm",
+          "type": "integer",
+          "required": true,
+          "description": "Nominal diameter.",
+          "unit": "mm"
+        },
+        {
+          "name": "material",
+          "type": "string",
+          "required": true,
+          "description": "Pipe material.",
+          "enum": [
+            "ductile_iron",
+            "mild_steel",
+            "prestressed_concrete",
+            "hdpe",
+            "upvc",
+            "cast_iron"
+          ]
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "description": "Operating status.",
+          "enum": [
+            "operational",
+            "under_maintenance",
+            "leak_reported",
+            "planned"
+          ]
+        },
+        {
+          "name": "install_year",
+          "type": "integer",
+          "required": true,
+          "description": "Year laid."
+        },
+        {
+          "name": "installation",
+          "type": "string",
+          "required": true,
+          "description": "How the pipe is laid.",
+          "enum": [
+            "buried",
+            "bridge_attached"
+          ]
+        },
+        {
+          "name": "from_node_id",
+          "type": "string",
+          "required": true,
+          "description": "Node at the first vertex.",
+          "references": [
+            "water_network_node",
+            "water_treatment_plant",
+            "raw_water_intake",
+            "water_storage_tank"
+          ]
+        },
+        {
+          "name": "to_node_id",
+          "type": "string",
+          "required": true,
+          "description": "Node at the last vertex.",
+          "references": [
+            "water_network_node",
+            "water_treatment_plant",
+            "raw_water_intake",
+            "water_storage_tank"
+          ]
+        },
+        {
+          "name": "connected_pipeline_ids",
+          "type": "string[]",
+          "required": true,
+          "description": "Pipelines sharing a node with this one.",
+          "references": [
+            "water_pipeline"
+          ],
+          "symmetric": true
+        },
+        {
+          "name": "pressure_zone_id",
+          "type": "string",
+          "required": false,
+          "description": "Storage tank whose pressure zone the pipe is in.",
+          "references": [
+            "water_storage_tank"
+          ]
+        },
+        {
+          "name": "along_road_segment_id",
+          "type": "string",
+          "required": false,
+          "description": "Road segment the pipe runs beside.",
+          "references": [
+            "road_segment"
+          ]
+        },
+        {
+          "name": "length_m",
+          "type": "number",
+          "required": true,
+          "description": "Pipe length.",
+          "unit": "m"
+        }
+      ]
+    },
+    {
+      "feature_type": "water_network_node",
+      "label": "Pipeline junction",
+      "layer": "water-network-nodes",
+      "geometry": [
+        "Point"
+      ],
+      "description": "Point where pipelines meet or end.",
+      "properties": [
+        {
+          "name": "node_type",
+          "type": "string",
+          "required": true,
+          "description": "Junction (3+ pipes), connection (2 pipes) or end (1 pipe).",
+          "enum": [
+            "junction",
+            "connection",
+            "end"
+          ]
+        },
+        {
+          "name": "connected_pipeline_ids",
+          "type": "string[]",
+          "required": true,
+          "description": "Pipelines that start or end here.",
+          "references": [
+            "water_pipeline"
+          ]
+        },
+        {
+          "name": "pressure_zone_id",
+          "type": "string",
+          "required": false,
+          "description": "Pressure zone.",
+          "references": [
+            "water_storage_tank"
+          ]
+        }
+      ]
+    },
+    {
+      "feature_type": "water_treatment_plant",
+      "label": "Water treatment plant",
+      "layer": "water-facilities",
+      "geometry": [
+        "Polygon"
+      ],
+      "description": "Plant treating raw river water for supply.",
+      "properties": [
+        {
+          "name": "capacity_mld",
+          "type": "number",
+          "required": true,
+          "description": "Treatment capacity.",
+          "unit": "million litres/day"
+        },
+        {
+          "name": "treatment_process",
+          "type": "string",
+          "required": true,
+          "description": "Treatment stages."
+        },
+        {
+          "name": "raw_water_source_id",
+          "type": "string",
+          "required": true,
+          "description": "Water source.",
+          "references": [
+            "river",
+            "lake"
+          ]
+        },
+        {
+          "name": "connected_pipeline_ids",
+          "type": "string[]",
+          "required": true,
+          "description": "Pipelines that start or end at the plant.",
+          "references": [
+            "water_pipeline"
+          ]
+        },
+        {
+          "name": "area_m2",
+          "type": "number",
+          "required": true,
+          "description": "Site area.",
+          "unit": "m²"
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "description": "Operating status.",
+          "enum": [
+            "operational",
+            "under_maintenance",
+            "faulty",
+            "planned",
+            "decommissioned"
+          ]
+        }
+      ]
+    },
+    {
+      "feature_type": "raw_water_intake",
+      "label": "Raw water intake",
+      "layer": "water-facilities",
+      "geometry": [
+        "Point"
+      ],
+      "description": "Intake drawing raw water from the river.",
+      "properties": [
+        {
+          "name": "source_feature_id",
+          "type": "string",
+          "required": true,
+          "description": "Water body drawn from.",
+          "references": [
+            "river",
+            "lake"
+          ]
+        },
+        {
+          "name": "capacity_mld",
+          "type": "number",
+          "required": true,
+          "description": "Intake capacity.",
+          "unit": "million litres/day"
+        },
+        {
+          "name": "connected_pipeline_ids",
+          "type": "string[]",
+          "required": true,
+          "description": "Pipelines leaving the intake.",
+          "references": [
+            "water_pipeline"
+          ]
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "description": "Operating status.",
+          "enum": [
+            "operational",
+            "under_maintenance",
+            "faulty",
+            "planned",
+            "decommissioned"
+          ]
+        }
+      ]
+    },
+    {
+      "feature_type": "water_storage_tank",
+      "label": "Water storage tank",
+      "layer": "water-facilities",
+      "geometry": [
+        "Point"
+      ],
+      "description": "Service reservoir feeding one pressure zone.",
+      "properties": [
+        {
+          "name": "tank_type",
+          "type": "string",
+          "required": true,
+          "description": "Tank form.",
+          "enum": [
+            "overhead_tank",
+            "ground_reservoir"
+          ]
+        },
+        {
+          "name": "capacity_kl",
+          "type": "integer",
+          "required": true,
+          "description": "Storage capacity.",
+          "unit": "kL"
+        },
+        {
+          "name": "staging_height_m",
+          "type": "number",
+          "required": true,
+          "description": "Height of the tank floor above ground (0 for ground reservoirs).",
+          "unit": "m"
+        },
+        {
+          "name": "connected_pipeline_ids",
+          "type": "string[]",
+          "required": true,
+          "description": "Connection pipelines.",
+          "references": [
+            "water_pipeline"
+          ]
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "description": "Operating status.",
+          "enum": [
+            "operational",
+            "under_maintenance",
+            "faulty",
+            "planned",
+            "decommissioned"
+          ]
+        }
+      ]
+    },
+    {
+      "feature_type": "water_pumping_station",
+      "label": "Water pumping station",
+      "layer": "water-facilities",
+      "geometry": [
+        "Point"
+      ],
+      "description": "Booster pumping station on a trunk main.",
+      "properties": [
+        {
+          "name": "node_id",
+          "type": "string",
+          "required": true,
+          "description": "Network node where the station sits.",
+          "references": [
+            "water_network_node"
+          ]
+        },
+        {
+          "name": "connected_pipeline_ids",
+          "type": "string[]",
+          "required": true,
+          "description": "Pipelines at the station.",
+          "references": [
+            "water_pipeline"
+          ]
+        },
+        {
+          "name": "pump_count",
+          "type": "integer",
+          "required": true,
+          "description": "Installed pumps."
+        },
+        {
+          "name": "capacity_mld",
+          "type": "number",
+          "required": true,
+          "description": "Pumping capacity.",
+          "unit": "million litres/day"
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "description": "Operating status.",
+          "enum": [
+            "operational",
+            "under_maintenance",
+            "faulty",
+            "planned",
+            "decommissioned"
+          ]
+        }
+      ]
+    },
+    {
+      "feature_type": "water_valve",
+      "label": "Water valve",
+      "layer": "water-facilities",
+      "geometry": [
+        "Point"
+      ],
+      "description": "Valve at a pipeline junction. Zone-boundary valves are normally closed.",
+      "properties": [
+        {
+          "name": "valve_type",
+          "type": "string",
+          "required": true,
+          "description": "Valve type.",
+          "enum": [
+            "sluice_valve",
+            "butterfly_valve",
+            "air_release_valve",
+            "pressure_reducing_valve",
+            "zone_boundary_valve"
+          ]
+        },
+        {
+          "name": "node_id",
+          "type": "string",
+          "required": true,
+          "description": "Network node where the valve sits.",
+          "references": [
+            "water_network_node"
+          ]
+        },
+        {
+          "name": "connected_pipeline_ids",
+          "type": "string[]",
+          "required": true,
+          "description": "Pipelines the valve controls.",
+          "references": [
+            "water_pipeline"
+          ]
+        },
+        {
+          "name": "diameter_mm",
+          "type": "integer",
+          "required": true,
+          "description": "Valve size.",
+          "unit": "mm"
+        },
+        {
+          "name": "normal_position",
+          "type": "string",
+          "required": true,
+          "description": "Normal operating position.",
+          "enum": [
+            "open",
+            "closed"
+          ]
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "description": "Operating status.",
+          "enum": [
+            "operational",
+            "under_maintenance",
+            "faulty",
+            "planned",
+            "decommissioned"
+          ]
+        }
+      ]
+    },
+    {
+      "feature_type": "water_distribution_point",
+      "label": "Water distribution point",
+      "layer": "water-facilities",
+      "geometry": [
+        "Point"
+      ],
+      "description": "Public standpost, water kiosk or tanker filling point.",
+      "properties": [
+        {
+          "name": "point_type",
+          "type": "string",
+          "required": true,
+          "description": "Kind of point.",
+          "enum": [
+            "public_standpost",
+            "water_kiosk",
+            "tanker_filling_point"
+          ]
+        },
+        {
+          "name": "daily_capacity_kl",
+          "type": "number",
+          "required": true,
+          "description": "Water dispensed per day.",
+          "unit": "kL"
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "description": "Operating status.",
+          "enum": [
+            "operational",
+            "under_maintenance",
+            "faulty",
+            "planned",
+            "decommissioned"
+          ]
+        }
+      ]
+    },
+    {
+      "feature_type": "water_supply_connection",
+      "label": "Water supply connection",
+      "layer": "water-connections",
+      "geometry": [
+        "LineString"
+      ],
+      "description": "Service pipe from a distribution pipeline to a consumer. Starts on the pipeline, ends at the consumer.",
+      "properties": [
+        {
+          "name": "facility_id",
+          "type": "string",
+          "required": true,
+          "description": "Consumer facility supplied.",
+          "references": "*"
+        },
+        {
+          "name": "pipeline_id",
+          "type": "string",
+          "required": true,
+          "description": "Pipeline the connection is tapped from.",
+          "references": [
+            "water_pipeline"
+          ]
+        },
+        {
+          "name": "connection_size_mm",
+          "type": "integer",
+          "required": true,
+          "description": "Service pipe size.",
+          "unit": "mm"
+        },
+        {
+          "name": "consumer_category",
+          "type": "string",
+          "required": true,
+          "description": "Consumer class.",
+          "enum": [
+            "healthcare",
+            "institutional",
+            "commercial",
+            "industrial",
+            "public",
+            "water_utility"
+          ]
+        },
+        {
+          "name": "metered",
+          "type": "boolean",
+          "required": true,
+          "description": "Metered connection."
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "description": "Operating status.",
+          "enum": [
+            "active",
+            "disconnected"
+          ]
+        }
+      ]
+    },
+    {
+      "feature_type": "power_line",
+      "label": "Power line / cable",
+      "layer": "power-lines",
+      "geometry": [
+        "LineString"
+      ],
+      "description": "Electrical circuit section between two nodes (substations, supply facilities or network nodes).",
+      "topology": {
+        "startField": "from_node_id",
+        "endField": "to_node_id",
+        "nodeListField": "connected_line_ids"
+      },
+      "properties": [
+        {
+          "name": "line_type",
+          "type": "string",
+          "required": true,
+          "description": "Role.",
+          "enum": [
+            "transmission_line",
+            "sub_transmission_line",
+            "distribution_line",
+            "underground_cable",
+            "feeder_link"
+          ]
+        },
+        {
+          "name": "voltage_kv",
+          "type": "number",
+          "required": true,
+          "description": "Nominal voltage.",
+          "unit": "kV"
+        },
+        {
+          "name": "voltage_category",
+          "type": "string",
+          "required": true,
+          "description": "Voltage class.",
+          "enum": [
+            "extra_high_voltage",
+            "high_voltage",
+            "medium_voltage"
+          ]
+        },
+        {
+          "name": "construction",
+          "type": "string",
+          "required": true,
+          "description": "Overhead line or underground cable.",
+          "enum": [
+            "overhead",
+            "underground"
+          ]
+        },
+        {
+          "name": "conductor",
+          "type": "string",
+          "required": true,
+          "description": "Conductor or cable specification."
+        },
+        {
+          "name": "circuit_count",
+          "type": "integer",
+          "required": true,
+          "description": "Number of circuits."
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "description": "Operating status.",
+          "enum": [
+            "energised",
+            "under_maintenance",
+            "de_energised",
+            "planned"
+          ]
+        },
+        {
+          "name": "from_node_id",
+          "type": "string",
+          "required": true,
+          "description": "Node at the first vertex.",
+          "references": [
+            "electricity_network_node",
+            "substation",
+            "power_supply_facility"
+          ]
+        },
+        {
+          "name": "to_node_id",
+          "type": "string",
+          "required": true,
+          "description": "Node at the last vertex.",
+          "references": [
+            "electricity_network_node",
+            "substation",
+            "power_supply_facility"
+          ]
+        },
+        {
+          "name": "connected_line_ids",
+          "type": "string[]",
+          "required": true,
+          "description": "Lines sharing a node with this one.",
+          "references": [
+            "power_line"
+          ],
+          "symmetric": true
+        },
+        {
+          "name": "source_substation_id",
+          "type": "string",
+          "required": true,
+          "description": "Facility that feeds this section.",
+          "references": [
+            "substation",
+            "power_supply_facility"
+          ]
+        },
+        {
+          "name": "feeder_id",
+          "type": "string",
+          "required": true,
+          "description": "Feeder or circuit name."
+        },
+        {
+          "name": "along_road_segment_id",
+          "type": "string",
+          "required": false,
+          "description": "Road segment the line runs beside.",
+          "references": [
+            "road_segment"
+          ]
+        },
+        {
+          "name": "length_m",
+          "type": "number",
+          "required": true,
+          "description": "Section length.",
+          "unit": "m"
+        }
+      ]
+    },
+    {
+      "feature_type": "electricity_network_node",
+      "label": "Electrical network node",
+      "layer": "electricity-network-nodes",
+      "geometry": [
+        "Point"
+      ],
+      "description": "11 kV network junction. Normally-open points separate feeders of different substations.",
+      "properties": [
+        {
+          "name": "node_type",
+          "type": "string",
+          "required": true,
+          "description": "Junction (3+ lines), connection (2) or end (1).",
+          "enum": [
+            "junction",
+            "connection",
+            "end"
+          ]
+        },
+        {
+          "name": "voltage_kv",
+          "type": "number",
+          "required": true,
+          "description": "Network voltage.",
+          "unit": "kV"
+        },
+        {
+          "name": "connected_line_ids",
+          "type": "string[]",
+          "required": true,
+          "description": "Lines that start or end here.",
+          "references": [
+            "power_line"
+          ]
+        },
+        {
+          "name": "normally_open_point",
+          "type": "boolean",
+          "required": true,
+          "description": "Switch kept open to separate two feeders."
+        },
+        {
+          "name": "feeder_ids",
+          "type": "string[]",
+          "required": true,
+          "description": "Feeders meeting at this node."
+        }
+      ]
+    },
+    {
+      "feature_type": "power_supply_facility",
+      "label": "Power supply facility",
+      "layer": "electricity-facilities",
+      "geometry": [
+        "Polygon"
+      ],
+      "description": "Where electricity enters the city network: grid supply point or generation.",
+      "properties": [
+        {
+          "name": "facility_type",
+          "type": "string",
+          "required": true,
+          "description": "Kind of facility.",
+          "enum": [
+            "grid_supply_point",
+            "solar_power_plant"
+          ]
+        },
+        {
+          "name": "capacity_mw",
+          "type": "number",
+          "required": true,
+          "description": "Capacity.",
+          "unit": "MW"
+        },
+        {
+          "name": "voltage_levels",
+          "type": "string",
+          "required": true,
+          "description": "Voltage levels handled."
+        },
+        {
+          "name": "connected_line_ids",
+          "type": "string[]",
+          "required": true,
+          "description": "Lines that start or end here.",
+          "references": [
+            "power_line"
+          ]
+        },
+        {
+          "name": "area_m2",
+          "type": "number",
+          "required": true,
+          "description": "Site area.",
+          "unit": "m²"
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "description": "Operating status.",
+          "enum": [
+            "operational",
+            "under_maintenance",
+            "faulty",
+            "planned",
+            "decommissioned"
+          ]
+        }
+      ]
+    },
+    {
+      "feature_type": "substation",
+      "label": "Substation",
+      "layer": "electricity-facilities",
+      "geometry": [
+        "Point"
+      ],
+      "description": "Primary (110/33 kV) or distribution (33/11 kV) substation.",
+      "properties": [
+        {
+          "name": "substation_type",
+          "type": "string",
+          "required": true,
+          "description": "Level.",
+          "enum": [
+            "primary_substation",
+            "distribution_substation"
+          ]
+        },
+        {
+          "name": "voltage_ratio",
+          "type": "string",
+          "required": true,
+          "description": "Transformation ratio."
+        },
+        {
+          "name": "capacity_mva",
+          "type": "number",
+          "required": true,
+          "description": "Installed capacity.",
+          "unit": "MVA"
+        },
+        {
+          "name": "upstream_facility_id",
+          "type": "string",
+          "required": true,
+          "description": "Facility feeding this substation.",
+          "references": [
+            "substation",
+            "power_supply_facility"
+          ]
+        },
+        {
+          "name": "connected_line_ids",
+          "type": "string[]",
+          "required": true,
+          "description": "Lines that start or end here.",
+          "references": [
+            "power_line"
+          ]
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "description": "Operating status.",
+          "enum": [
+            "operational",
+            "under_maintenance",
+            "faulty",
+            "planned",
+            "decommissioned"
+          ]
+        }
+      ]
+    },
+    {
+      "feature_type": "transformer",
+      "label": "Distribution transformer",
+      "layer": "electricity-facilities",
+      "geometry": [
+        "Point"
+      ],
+      "description": "11 kV / 415 V transformer on a distribution line.",
+      "properties": [
+        {
+          "name": "capacity_kva",
+          "type": "integer",
+          "required": true,
+          "description": "Rating.",
+          "unit": "kVA"
+        },
+        {
+          "name": "voltage_ratio",
+          "type": "string",
+          "required": true,
+          "description": "Transformation ratio."
+        },
+        {
+          "name": "mounting",
+          "type": "string",
+          "required": true,
+          "description": "Mounting.",
+          "enum": [
+            "pole_mounted",
+            "plinth_mounted"
+          ]
+        },
+        {
+          "name": "connected_line_ids",
+          "type": "string[]",
+          "required": true,
+          "description": "Line the transformer is tapped from.",
+          "references": [
+            "power_line"
+          ]
+        },
+        {
+          "name": "substation_id",
+          "type": "string",
+          "required": true,
+          "description": "Distribution substation feeding the line.",
+          "references": [
+            "substation"
+          ]
+        },
+        {
+          "name": "install_year",
+          "type": "integer",
+          "required": true,
+          "description": "Year installed."
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "description": "Operating status.",
+          "enum": [
+            "operational",
+            "under_maintenance",
+            "faulty",
+            "planned",
+            "decommissioned"
+          ]
+        }
+      ]
+    },
+    {
+      "feature_type": "electricity_distribution_point",
+      "label": "Electricity distribution point",
+      "layer": "electricity-facilities",
+      "geometry": [
+        "Point"
+      ],
+      "description": "Low-voltage feeder pillar served by a transformer.",
+      "properties": [
+        {
+          "name": "point_type",
+          "type": "string",
+          "required": true,
+          "description": "Kind of point.",
+          "enum": [
+            "feeder_pillar",
+            "ring_main_unit"
+          ]
+        },
+        {
+          "name": "transformer_id",
+          "type": "string",
+          "required": true,
+          "description": "Transformer feeding the point.",
+          "references": [
+            "transformer"
+          ]
+        },
+        {
+          "name": "outgoing_circuits",
+          "type": "integer",
+          "required": true,
+          "description": "Low-voltage circuits leaving the point."
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "description": "Operating status.",
+          "enum": [
+            "operational",
+            "under_maintenance",
+            "faulty",
+            "planned",
+            "decommissioned"
+          ]
+        }
+      ]
+    },
+    {
+      "feature_type": "electricity_service_connection",
+      "label": "Electricity service connection",
+      "layer": "electricity-connections",
+      "geometry": [
+        "LineString"
+      ],
+      "description": "Supply to a consumer: high-tension (11 kV) from a line, or low-tension (415 V) from a transformer.",
+      "properties": [
+        {
+          "name": "facility_id",
+          "type": "string",
+          "required": true,
+          "description": "Consumer facility supplied.",
+          "references": "*"
+        },
+        {
+          "name": "supply_type",
+          "type": "string",
+          "required": true,
+          "description": "Supply voltage class.",
+          "enum": [
+            "ht_11kv",
+            "lt_415v"
+          ]
+        },
+        {
+          "name": "line_id",
+          "type": "string",
+          "required": false,
+          "description": "Line tapped (HT supply).",
+          "references": [
+            "power_line"
+          ]
+        },
+        {
+          "name": "transformer_id",
+          "type": "string",
+          "required": false,
+          "description": "Transformer supplying (LT supply).",
+          "references": [
+            "transformer"
+          ]
+        },
+        {
+          "name": "substation_id",
+          "type": "string",
+          "required": true,
+          "description": "Distribution substation upstream.",
+          "references": [
+            "substation"
+          ]
+        },
+        {
+          "name": "sanctioned_load_kw",
+          "type": "number",
+          "required": true,
+          "description": "Sanctioned load.",
+          "unit": "kW"
+        },
+        {
+          "name": "backup_power",
+          "type": "boolean",
+          "required": true,
+          "description": "Consumer has backup generation."
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "description": "Operating status.",
+          "enum": [
+            "active",
+            "disconnected"
+          ]
+        }
+      ]
+    },
+    {
+      "feature_type": "waste_bin",
+      "label": "Public waste bin",
+      "layer": "waste-collection-points",
+      "geometry": [
+        "Point"
+      ],
+      "description": "Street-side public bin.",
+      "properties": [
+        {
+          "name": "bin_type",
+          "type": "string",
+          "required": true,
+          "description": "Bin type.",
+          "enum": [
+            "litter_bin",
+            "twin_bin_wet_dry",
+            "smart_bin"
+          ]
+        },
+        {
+          "name": "capacity_l",
+          "type": "integer",
+          "required": true,
+          "description": "Volume.",
+          "unit": "L"
+        },
+        {
+          "name": "road_segment_id",
+          "type": "string",
+          "required": true,
+          "description": "Road segment the bin stands on.",
+          "references": [
+            "road_segment"
+          ]
+        },
+        {
+          "name": "collection_route_id",
+          "type": "string",
+          "required": true,
+          "description": "Route that empties the bin.",
+          "references": [
+            "waste_collection_route"
+          ]
+        },
+        {
+          "name": "collection_frequency",
+          "type": "string",
+          "required": true,
+          "description": "How often it is emptied."
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "description": "Condition.",
+          "enum": [
+            "in_service",
+            "damaged",
+            "overflow_reported"
+          ]
+        }
+      ]
+    },
+    {
+      "feature_type": "community_collection_point",
+      "label": "Community collection point",
+      "layer": "waste-collection-points",
+      "geometry": [
+        "Point"
+      ],
+      "description": "Neighbourhood point with large containers.",
+      "properties": [
+        {
+          "name": "capacity_m3",
+          "type": "number",
+          "required": true,
+          "description": "Total container volume.",
+          "unit": "m³"
+        },
+        {
+          "name": "container_count",
+          "type": "integer",
+          "required": true,
+          "description": "Number of containers."
+        },
+        {
+          "name": "waste_streams",
+          "type": "string[]",
+          "required": true,
+          "description": "Streams accepted."
+        },
+        {
+          "name": "road_segment_id",
+          "type": "string",
+          "required": true,
+          "description": "Road segment giving access.",
+          "references": [
+            "road_segment"
+          ]
+        },
+        {
+          "name": "collection_route_id",
+          "type": "string",
+          "required": true,
+          "description": "Route that serves the point.",
+          "references": [
+            "waste_collection_route"
+          ]
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "description": "Condition.",
+          "enum": [
+            "in_service",
+            "damaged",
+            "overflow_reported"
+          ]
+        }
+      ]
+    },
+    {
+      "feature_type": "waste_transfer_station",
+      "label": "Waste transfer station",
+      "layer": "waste-facilities",
+      "geometry": [
+        "Polygon"
+      ],
+      "description": "Where collection vehicles unload into bulk haulers.",
+      "properties": [
+        {
+          "name": "category",
+          "type": "string",
+          "required": true,
+          "description": "Facility category shown to users (for example \"Hospital\")."
+        },
+        {
+          "name": "address",
+          "type": "string",
+          "required": true,
+          "description": "Simulated street address: access road and district."
+        },
+        {
+          "name": "access_road_segment_id",
+          "type": "string",
+          "required": true,
+          "description": "Nearest road segment, used for site access.",
+          "references": [
+            "road_segment"
+          ]
+        },
+        {
+          "name": "access_road_name",
+          "type": "string",
+          "required": true,
+          "description": "Name of the access road."
+        },
+        {
+          "name": "access_distance_m",
+          "type": "number",
+          "required": true,
+          "description": "Distance from the facility to the access road centreline.",
+          "unit": "m"
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "description": "Operating status.",
+          "enum": [
+            "operational",
+            "under_construction",
+            "temporarily_closed"
+          ]
+        },
+        {
+          "name": "area_m2",
+          "type": "number",
+          "required": false,
+          "description": "Footprint area (polygon features).",
+          "unit": "m²"
+        },
+        {
+          "name": "capacity_tpd",
+          "type": "number",
+          "required": true,
+          "description": "Throughput.",
+          "unit": "tonnes/day"
+        }
+      ]
+    },
+    {
+      "feature_type": "waste_processing_facility",
+      "label": "Waste processing facility",
+      "layer": "waste-facilities",
+      "geometry": [
+        "Polygon"
+      ],
+      "description": "Composting and material recovery plant.",
+      "properties": [
+        {
+          "name": "category",
+          "type": "string",
+          "required": true,
+          "description": "Facility category shown to users (for example \"Hospital\")."
+        },
+        {
+          "name": "address",
+          "type": "string",
+          "required": true,
+          "description": "Simulated street address: access road and district."
+        },
+        {
+          "name": "access_road_segment_id",
+          "type": "string",
+          "required": true,
+          "description": "Nearest road segment, used for site access.",
+          "references": [
+            "road_segment"
+          ]
+        },
+        {
+          "name": "access_road_name",
+          "type": "string",
+          "required": true,
+          "description": "Name of the access road."
+        },
+        {
+          "name": "access_distance_m",
+          "type": "number",
+          "required": true,
+          "description": "Distance from the facility to the access road centreline.",
+          "unit": "m"
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "description": "Operating status.",
+          "enum": [
+            "operational",
+            "under_construction",
+            "temporarily_closed"
+          ]
+        },
+        {
+          "name": "area_m2",
+          "type": "number",
+          "required": false,
+          "description": "Footprint area (polygon features).",
+          "unit": "m²"
+        },
+        {
+          "name": "process_type",
+          "type": "string",
+          "required": true,
+          "description": "Processes."
+        },
+        {
+          "name": "capacity_tpd",
+          "type": "number",
+          "required": true,
+          "description": "Capacity.",
+          "unit": "tonnes/day"
+        }
+      ]
+    },
+    {
+      "feature_type": "recycling_centre",
+      "label": "Recycling centre",
+      "layer": "waste-facilities",
+      "geometry": [
+        "Point",
+        "Polygon"
+      ],
+      "description": "Drop-off and sorting centre for recyclables.",
+      "properties": [
+        {
+          "name": "category",
+          "type": "string",
+          "required": true,
+          "description": "Facility category shown to users (for example \"Hospital\")."
+        },
+        {
+          "name": "address",
+          "type": "string",
+          "required": true,
+          "description": "Simulated street address: access road and district."
+        },
+        {
+          "name": "access_road_segment_id",
+          "type": "string",
+          "required": true,
+          "description": "Nearest road segment, used for site access.",
+          "references": [
+            "road_segment"
+          ]
+        },
+        {
+          "name": "access_road_name",
+          "type": "string",
+          "required": true,
+          "description": "Name of the access road."
+        },
+        {
+          "name": "access_distance_m",
+          "type": "number",
+          "required": true,
+          "description": "Distance from the facility to the access road centreline.",
+          "unit": "m"
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "description": "Operating status.",
+          "enum": [
+            "operational",
+            "under_construction",
+            "temporarily_closed"
+          ]
+        },
+        {
+          "name": "area_m2",
+          "type": "number",
+          "required": false,
+          "description": "Footprint area (polygon features).",
+          "unit": "m²"
+        },
+        {
+          "name": "materials",
+          "type": "string[]",
+          "required": true,
+          "description": "Materials accepted."
+        },
+        {
+          "name": "capacity_tpd",
+          "type": "number",
+          "required": true,
+          "description": "Capacity.",
+          "unit": "tonnes/day"
+        }
+      ]
+    },
+    {
+      "feature_type": "landfill",
+      "label": "Landfill",
+      "layer": "waste-facilities",
+      "geometry": [
+        "Polygon"
+      ],
+      "description": "Engineered landfill for residual waste.",
+      "properties": [
+        {
+          "name": "category",
+          "type": "string",
+          "required": true,
+          "description": "Facility category shown to users (for example \"Hospital\")."
+        },
+        {
+          "name": "address",
+          "type": "string",
+          "required": true,
+          "description": "Simulated street address: access road and district."
+        },
+        {
+          "name": "access_road_segment_id",
+          "type": "string",
+          "required": true,
+          "description": "Nearest road segment, used for site access.",
+          "references": [
+            "road_segment"
+          ]
+        },
+        {
+          "name": "access_road_name",
+          "type": "string",
+          "required": true,
+          "description": "Name of the access road."
+        },
+        {
+          "name": "access_distance_m",
+          "type": "number",
+          "required": true,
+          "description": "Distance from the facility to the access road centreline.",
+          "unit": "m"
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "description": "Operating status.",
+          "enum": [
+            "operational",
+            "under_construction",
+            "temporarily_closed"
+          ]
+        },
+        {
+          "name": "area_m2",
+          "type": "number",
+          "required": false,
+          "description": "Footprint area (polygon features).",
+          "unit": "m²"
+        },
+        {
+          "name": "total_capacity_tonnes",
+          "type": "number",
+          "required": true,
+          "description": "Design capacity.",
+          "unit": "t"
+        },
+        {
+          "name": "remaining_capacity_pct",
+          "type": "number",
+          "required": true,
+          "description": "Capacity remaining.",
+          "unit": "%"
+        },
+        {
+          "name": "lined",
+          "type": "boolean",
+          "required": true,
+          "description": "Engineered liner present."
+        }
+      ]
+    },
+    {
+      "feature_type": "waste_collection_route",
+      "label": "Waste collection route",
+      "layer": "waste-routes",
+      "geometry": [
+        "LineString"
+      ],
+      "description": "Vehicle route along road segments, from and back to a waste facility.",
+      "properties": [
+        {
+          "name": "route_type",
+          "type": "string",
+          "required": true,
+          "description": "Route kind.",
+          "enum": [
+            "primary_collection",
+            "transfer_haul"
+          ]
+        },
+        {
+          "name": "vehicle_type",
+          "type": "string",
+          "required": true,
+          "description": "Vehicle used."
+        },
+        {
+          "name": "schedule_days",
+          "type": "string[]",
+          "required": true,
+          "description": "Days of operation."
+        },
+        {
+          "name": "start_time",
+          "type": "string",
+          "required": true,
+          "description": "Start time (HH:MM)."
+        },
+        {
+          "name": "shift",
+          "type": "string",
+          "required": true,
+          "description": "Shift.",
+          "enum": [
+            "morning",
+            "afternoon",
+            "night"
+          ]
+        },
+        {
+          "name": "start_facility_id",
+          "type": "string",
+          "required": true,
+          "description": "Facility where the route starts.",
+          "references": [
+            "waste_transfer_station",
+            "waste_processing_facility",
+            "recycling_centre",
+            "landfill"
+          ]
+        },
+        {
+          "name": "end_facility_id",
+          "type": "string",
+          "required": true,
+          "description": "Facility where the route ends.",
+          "references": [
+            "waste_transfer_station",
+            "waste_processing_facility",
+            "recycling_centre",
+            "landfill"
+          ]
+        },
+        {
+          "name": "served_point_ids",
+          "type": "string[]",
+          "required": true,
+          "description": "Collection points served, in visiting order.",
+          "references": [
+            "waste_bin",
+            "community_collection_point"
+          ]
+        },
+        {
+          "name": "road_segment_ids",
+          "type": "string[]",
+          "required": true,
+          "description": "Road segments travelled (each listed once, in first-visit order).",
+          "references": [
+            "road_segment"
+          ]
+        },
+        {
+          "name": "district_ids",
+          "type": "string[]",
+          "required": true,
+          "description": "Districts the route passes through.",
+          "references": [
+            "district"
+          ]
+        },
+        {
+          "name": "stop_count",
+          "type": "integer",
+          "required": true,
+          "description": "Number of collection stops."
+        },
+        {
+          "name": "length_km",
+          "type": "number",
+          "required": true,
+          "description": "Route length.",
+          "unit": "km"
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "description": "Operating status.",
+          "enum": [
+            "active",
+            "suspended"
+          ]
+        }
+      ]
+    },
+    {
+      "feature_type": "school",
+      "label": "School",
+      "layer": "educational-institutions",
+      "geometry": [
+        "Point"
+      ],
+      "description": "Primary, secondary or higher-secondary school.",
+      "properties": [
+        {
+          "name": "category",
+          "type": "string",
+          "required": true,
+          "description": "Facility category shown to users (for example \"Hospital\")."
+        },
+        {
+          "name": "address",
+          "type": "string",
+          "required": true,
+          "description": "Simulated street address: access road and district."
+        },
+        {
+          "name": "access_road_segment_id",
+          "type": "string",
+          "required": true,
+          "description": "Nearest road segment, used for site access.",
+          "references": [
+            "road_segment"
+          ]
+        },
+        {
+          "name": "access_road_name",
+          "type": "string",
+          "required": true,
+          "description": "Name of the access road."
+        },
+        {
+          "name": "access_distance_m",
+          "type": "number",
+          "required": true,
+          "description": "Distance from the facility to the access road centreline.",
+          "unit": "m"
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "description": "Operating status.",
+          "enum": [
+            "operational",
+            "under_construction",
+            "temporarily_closed"
+          ]
+        },
+        {
+          "name": "school_level",
+          "type": "string",
+          "required": true,
+          "description": "Level.",
+          "enum": [
+            "primary",
+            "secondary",
+            "higher_secondary"
+          ]
+        },
+        {
+          "name": "management",
+          "type": "string",
+          "required": true,
+          "description": "Management.",
+          "enum": [
+            "government",
+            "aided",
+            "private"
+          ]
+        },
+        {
+          "name": "student_capacity",
+          "type": "integer",
+          "required": true,
+          "description": "Enrolment capacity."
+        }
+      ]
+    },
+    {
+      "feature_type": "college",
+      "label": "College",
+      "layer": "educational-institutions",
+      "geometry": [
+        "Polygon"
+      ],
+      "description": "College campus.",
+      "properties": [
+        {
+          "name": "category",
+          "type": "string",
+          "required": true,
+          "description": "Facility category shown to users (for example \"Hospital\")."
+        },
+        {
+          "name": "address",
+          "type": "string",
+          "required": true,
+          "description": "Simulated street address: access road and district."
+        },
+        {
+          "name": "access_road_segment_id",
+          "type": "string",
+          "required": true,
+          "description": "Nearest road segment, used for site access.",
+          "references": [
+            "road_segment"
+          ]
+        },
+        {
+          "name": "access_road_name",
+          "type": "string",
+          "required": true,
+          "description": "Name of the access road."
+        },
+        {
+          "name": "access_distance_m",
+          "type": "number",
+          "required": true,
+          "description": "Distance from the facility to the access road centreline.",
+          "unit": "m"
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "description": "Operating status.",
+          "enum": [
+            "operational",
+            "under_construction",
+            "temporarily_closed"
+          ]
+        },
+        {
+          "name": "area_m2",
+          "type": "number",
+          "required": false,
+          "description": "Footprint area (polygon features).",
+          "unit": "m²"
+        },
+        {
+          "name": "college_type",
+          "type": "string",
+          "required": true,
+          "description": "Type.",
+          "enum": [
+            "arts_and_science",
+            "engineering",
+            "polytechnic",
+            "womens_college"
+          ]
+        },
+        {
+          "name": "student_capacity",
+          "type": "integer",
+          "required": true,
+          "description": "Enrolment capacity."
+        },
+        {
+          "name": "affiliated_university_id",
+          "type": "string",
+          "required": true,
+          "description": "University the college is affiliated to.",
+          "references": [
+            "university"
+          ]
+        }
+      ]
+    },
+    {
+      "feature_type": "university",
+      "label": "University",
+      "layer": "educational-institutions",
+      "geometry": [
+        "Polygon"
+      ],
+      "description": "University campus.",
+      "properties": [
+        {
+          "name": "category",
+          "type": "string",
+          "required": true,
+          "description": "Facility category shown to users (for example \"Hospital\")."
+        },
+        {
+          "name": "address",
+          "type": "string",
+          "required": true,
+          "description": "Simulated street address: access road and district."
+        },
+        {
+          "name": "access_road_segment_id",
+          "type": "string",
+          "required": true,
+          "description": "Nearest road segment, used for site access.",
+          "references": [
+            "road_segment"
+          ]
+        },
+        {
+          "name": "access_road_name",
+          "type": "string",
+          "required": true,
+          "description": "Name of the access road."
+        },
+        {
+          "name": "access_distance_m",
+          "type": "number",
+          "required": true,
+          "description": "Distance from the facility to the access road centreline.",
+          "unit": "m"
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "description": "Operating status.",
+          "enum": [
+            "operational",
+            "under_construction",
+            "temporarily_closed"
+          ]
+        },
+        {
+          "name": "area_m2",
+          "type": "number",
+          "required": false,
+          "description": "Footprint area (polygon features).",
+          "unit": "m²"
+        },
+        {
+          "name": "university_type",
+          "type": "string",
+          "required": true,
+          "description": "Type.",
+          "enum": [
+            "state_university",
+            "technical_university"
+          ]
+        },
+        {
+          "name": "student_capacity",
+          "type": "integer",
+          "required": true,
+          "description": "Enrolment capacity."
+        },
+        {
+          "name": "faculty_count",
+          "type": "integer",
+          "required": true,
+          "description": "Number of faculties."
+        }
+      ]
+    },
+    {
+      "feature_type": "hospital",
+      "label": "Hospital",
+      "layer": "healthcare-facilities",
+      "geometry": [
+        "Polygon"
+      ],
+      "description": "Hospital campus.",
+      "properties": [
+        {
+          "name": "category",
+          "type": "string",
+          "required": true,
+          "description": "Facility category shown to users (for example \"Hospital\")."
+        },
+        {
+          "name": "address",
+          "type": "string",
+          "required": true,
+          "description": "Simulated street address: access road and district."
+        },
+        {
+          "name": "access_road_segment_id",
+          "type": "string",
+          "required": true,
+          "description": "Nearest road segment, used for site access.",
+          "references": [
+            "road_segment"
+          ]
+        },
+        {
+          "name": "access_road_name",
+          "type": "string",
+          "required": true,
+          "description": "Name of the access road."
+        },
+        {
+          "name": "access_distance_m",
+          "type": "number",
+          "required": true,
+          "description": "Distance from the facility to the access road centreline.",
+          "unit": "m"
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "description": "Operating status.",
+          "enum": [
+            "operational",
+            "under_construction",
+            "temporarily_closed"
+          ]
+        },
+        {
+          "name": "area_m2",
+          "type": "number",
+          "required": false,
+          "description": "Footprint area (polygon features).",
+          "unit": "m²"
+        },
+        {
+          "name": "hospital_type",
+          "type": "string",
+          "required": true,
+          "description": "Type.",
+          "enum": [
+            "general",
+            "multi_speciality",
+            "medical_college_hospital",
+            "community",
+            "industrial_workers"
+          ]
+        },
+        {
+          "name": "beds",
+          "type": "integer",
+          "required": true,
+          "description": "Inpatient beds."
+        },
+        {
+          "name": "emergency_services",
+          "type": "boolean",
+          "required": true,
+          "description": "24-hour emergency department."
+        },
+        {
+          "name": "trauma_centre",
+          "type": "boolean",
+          "required": true,
+          "description": "Trauma centre."
+        },
+        {
+          "name": "ambulance_count",
+          "type": "integer",
+          "required": true,
+          "description": "Ambulances based here."
+        }
+      ]
+    },
+    {
+      "feature_type": "clinic",
+      "label": "Clinic",
+      "layer": "healthcare-facilities",
+      "geometry": [
+        "Point"
+      ],
+      "description": "Outpatient clinic.",
+      "properties": [
+        {
+          "name": "category",
+          "type": "string",
+          "required": true,
+          "description": "Facility category shown to users (for example \"Hospital\")."
+        },
+        {
+          "name": "address",
+          "type": "string",
+          "required": true,
+          "description": "Simulated street address: access road and district."
+        },
+        {
+          "name": "access_road_segment_id",
+          "type": "string",
+          "required": true,
+          "description": "Nearest road segment, used for site access.",
+          "references": [
+            "road_segment"
+          ]
+        },
+        {
+          "name": "access_road_name",
+          "type": "string",
+          "required": true,
+          "description": "Name of the access road."
+        },
+        {
+          "name": "access_distance_m",
+          "type": "number",
+          "required": true,
+          "description": "Distance from the facility to the access road centreline.",
+          "unit": "m"
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "description": "Operating status.",
+          "enum": [
+            "operational",
+            "under_construction",
+            "temporarily_closed"
+          ]
+        },
+        {
+          "name": "clinic_type",
+          "type": "string",
+          "required": true,
+          "description": "Type.",
+          "enum": [
+            "general_practice",
+            "dental",
+            "maternity",
+            "diagnostic_centre",
+            "paediatric"
+          ]
+        },
+        {
+          "name": "operating_hours",
+          "type": "string",
+          "required": true,
+          "description": "Opening hours."
+        }
+      ]
+    },
+    {
+      "feature_type": "primary_health_centre",
+      "label": "Primary health centre",
+      "layer": "healthcare-facilities",
+      "geometry": [
+        "Point"
+      ],
+      "description": "Public primary health centre.",
+      "properties": [
+        {
+          "name": "category",
+          "type": "string",
+          "required": true,
+          "description": "Facility category shown to users (for example \"Hospital\")."
+        },
+        {
+          "name": "address",
+          "type": "string",
+          "required": true,
+          "description": "Simulated street address: access road and district."
+        },
+        {
+          "name": "access_road_segment_id",
+          "type": "string",
+          "required": true,
+          "description": "Nearest road segment, used for site access.",
+          "references": [
+            "road_segment"
+          ]
+        },
+        {
+          "name": "access_road_name",
+          "type": "string",
+          "required": true,
+          "description": "Name of the access road."
+        },
+        {
+          "name": "access_distance_m",
+          "type": "number",
+          "required": true,
+          "description": "Distance from the facility to the access road centreline.",
+          "unit": "m"
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "description": "Operating status.",
+          "enum": [
+            "operational",
+            "under_construction",
+            "temporarily_closed"
+          ]
+        },
+        {
+          "name": "beds",
+          "type": "integer",
+          "required": true,
+          "description": "Observation beds."
+        },
+        {
+          "name": "catchment_population",
+          "type": "integer",
+          "required": true,
+          "description": "Population served."
+        },
+        {
+          "name": "operating_hours",
+          "type": "string",
+          "required": true,
+          "description": "Opening hours."
+        }
+      ]
+    },
+    {
+      "feature_type": "shopping_mall",
+      "label": "Shopping mall",
+      "layer": "commercial-facilities",
+      "geometry": [
+        "Polygon"
+      ],
+      "description": "Enclosed shopping centre.",
+      "properties": [
+        {
+          "name": "category",
+          "type": "string",
+          "required": true,
+          "description": "Facility category shown to users (for example \"Hospital\")."
+        },
+        {
+          "name": "address",
+          "type": "string",
+          "required": true,
+          "description": "Simulated street address: access road and district."
+        },
+        {
+          "name": "access_road_segment_id",
+          "type": "string",
+          "required": true,
+          "description": "Nearest road segment, used for site access.",
+          "references": [
+            "road_segment"
+          ]
+        },
+        {
+          "name": "access_road_name",
+          "type": "string",
+          "required": true,
+          "description": "Name of the access road."
+        },
+        {
+          "name": "access_distance_m",
+          "type": "number",
+          "required": true,
+          "description": "Distance from the facility to the access road centreline.",
+          "unit": "m"
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "description": "Operating status.",
+          "enum": [
+            "operational",
+            "under_construction",
+            "temporarily_closed"
+          ]
+        },
+        {
+          "name": "area_m2",
+          "type": "number",
+          "required": false,
+          "description": "Footprint area (polygon features).",
+          "unit": "m²"
+        },
+        {
+          "name": "floors",
+          "type": "integer",
+          "required": true,
+          "description": "Floors."
+        },
+        {
+          "name": "shop_count",
+          "type": "integer",
+          "required": true,
+          "description": "Shops."
+        },
+        {
+          "name": "parking_capacity",
+          "type": "integer",
+          "required": true,
+          "description": "Parking spaces."
+        }
+      ]
+    },
+    {
+      "feature_type": "market",
+      "label": "Market",
+      "layer": "commercial-facilities",
+      "geometry": [
+        "Polygon"
+      ],
+      "description": "Public market.",
+      "properties": [
+        {
+          "name": "category",
+          "type": "string",
+          "required": true,
+          "description": "Facility category shown to users (for example \"Hospital\")."
+        },
+        {
+          "name": "address",
+          "type": "string",
+          "required": true,
+          "description": "Simulated street address: access road and district."
+        },
+        {
+          "name": "access_road_segment_id",
+          "type": "string",
+          "required": true,
+          "description": "Nearest road segment, used for site access.",
+          "references": [
+            "road_segment"
+          ]
+        },
+        {
+          "name": "access_road_name",
+          "type": "string",
+          "required": true,
+          "description": "Name of the access road."
+        },
+        {
+          "name": "access_distance_m",
+          "type": "number",
+          "required": true,
+          "description": "Distance from the facility to the access road centreline.",
+          "unit": "m"
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "description": "Operating status.",
+          "enum": [
+            "operational",
+            "under_construction",
+            "temporarily_closed"
+          ]
+        },
+        {
+          "name": "area_m2",
+          "type": "number",
+          "required": false,
+          "description": "Footprint area (polygon features).",
+          "unit": "m²"
+        },
+        {
+          "name": "market_type",
+          "type": "string",
+          "required": true,
+          "description": "Type.",
+          "enum": [
+            "vegetable",
+            "wholesale",
+            "fish",
+            "general"
+          ]
+        },
+        {
+          "name": "stall_count",
+          "type": "integer",
+          "required": true,
+          "description": "Stalls."
+        }
+      ]
+    },
+    {
+      "feature_type": "hotel",
+      "label": "Hotel",
+      "layer": "commercial-facilities",
+      "geometry": [
+        "Point"
+      ],
+      "description": "Hotel.",
+      "properties": [
+        {
+          "name": "category",
+          "type": "string",
+          "required": true,
+          "description": "Facility category shown to users (for example \"Hospital\")."
+        },
+        {
+          "name": "address",
+          "type": "string",
+          "required": true,
+          "description": "Simulated street address: access road and district."
+        },
+        {
+          "name": "access_road_segment_id",
+          "type": "string",
+          "required": true,
+          "description": "Nearest road segment, used for site access.",
+          "references": [
+            "road_segment"
+          ]
+        },
+        {
+          "name": "access_road_name",
+          "type": "string",
+          "required": true,
+          "description": "Name of the access road."
+        },
+        {
+          "name": "access_distance_m",
+          "type": "number",
+          "required": true,
+          "description": "Distance from the facility to the access road centreline.",
+          "unit": "m"
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "description": "Operating status.",
+          "enum": [
+            "operational",
+            "under_construction",
+            "temporarily_closed"
+          ]
+        },
+        {
+          "name": "star_rating",
+          "type": "integer",
+          "required": true,
+          "description": "Star rating (1-5)."
+        },
+        {
+          "name": "rooms",
+          "type": "integer",
+          "required": true,
+          "description": "Rooms."
+        }
+      ]
+    },
+    {
+      "feature_type": "restaurant",
+      "label": "Restaurant",
+      "layer": "commercial-facilities",
+      "geometry": [
+        "Point"
+      ],
+      "description": "Restaurant.",
+      "properties": [
+        {
+          "name": "category",
+          "type": "string",
+          "required": true,
+          "description": "Facility category shown to users (for example \"Hospital\")."
+        },
+        {
+          "name": "address",
+          "type": "string",
+          "required": true,
+          "description": "Simulated street address: access road and district."
+        },
+        {
+          "name": "access_road_segment_id",
+          "type": "string",
+          "required": true,
+          "description": "Nearest road segment, used for site access.",
+          "references": [
+            "road_segment"
+          ]
+        },
+        {
+          "name": "access_road_name",
+          "type": "string",
+          "required": true,
+          "description": "Name of the access road."
+        },
+        {
+          "name": "access_distance_m",
+          "type": "number",
+          "required": true,
+          "description": "Distance from the facility to the access road centreline.",
+          "unit": "m"
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "description": "Operating status.",
+          "enum": [
+            "operational",
+            "under_construction",
+            "temporarily_closed"
+          ]
+        },
+        {
+          "name": "cuisine",
+          "type": "string",
+          "required": true,
+          "description": "Cuisine."
+        },
+        {
+          "name": "seating_capacity",
+          "type": "integer",
+          "required": true,
+          "description": "Seats."
+        }
+      ]
+    },
+    {
+      "feature_type": "park",
+      "label": "Park",
+      "layer": "public-facilities",
+      "geometry": [
+        "Polygon"
+      ],
+      "description": "Public park or green space.",
+      "properties": [
+        {
+          "name": "category",
+          "type": "string",
+          "required": true,
+          "description": "Facility category shown to users (for example \"Hospital\")."
+        },
+        {
+          "name": "address",
+          "type": "string",
+          "required": true,
+          "description": "Simulated street address: access road and district."
+        },
+        {
+          "name": "access_road_segment_id",
+          "type": "string",
+          "required": true,
+          "description": "Nearest road segment, used for site access.",
+          "references": [
+            "road_segment"
+          ]
+        },
+        {
+          "name": "access_road_name",
+          "type": "string",
+          "required": true,
+          "description": "Name of the access road."
+        },
+        {
+          "name": "access_distance_m",
+          "type": "number",
+          "required": true,
+          "description": "Distance from the facility to the access road centreline.",
+          "unit": "m"
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "description": "Operating status.",
+          "enum": [
+            "operational",
+            "under_construction",
+            "temporarily_closed"
+          ]
+        },
+        {
+          "name": "area_m2",
+          "type": "number",
+          "required": false,
+          "description": "Footprint area (polygon features).",
+          "unit": "m²"
+        },
+        {
+          "name": "park_type",
+          "type": "string",
+          "required": true,
+          "description": "Type.",
+          "enum": [
+            "city_park",
+            "neighbourhood_park",
+            "lake_park",
+            "riverfront_park"
+          ]
+        },
+        {
+          "name": "amenities",
+          "type": "string[]",
+          "required": true,
+          "description": "Amenities."
+        }
+      ]
+    },
+    {
+      "feature_type": "government_office",
+      "label": "Government office",
+      "layer": "public-facilities",
+      "geometry": [
+        "Point",
+        "Polygon"
+      ],
+      "description": "Government or municipal office.",
+      "properties": [
+        {
+          "name": "category",
+          "type": "string",
+          "required": true,
+          "description": "Facility category shown to users (for example \"Hospital\")."
+        },
+        {
+          "name": "address",
+          "type": "string",
+          "required": true,
+          "description": "Simulated street address: access road and district."
+        },
+        {
+          "name": "access_road_segment_id",
+          "type": "string",
+          "required": true,
+          "description": "Nearest road segment, used for site access.",
+          "references": [
+            "road_segment"
+          ]
+        },
+        {
+          "name": "access_road_name",
+          "type": "string",
+          "required": true,
+          "description": "Name of the access road."
+        },
+        {
+          "name": "access_distance_m",
+          "type": "number",
+          "required": true,
+          "description": "Distance from the facility to the access road centreline.",
+          "unit": "m"
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "description": "Operating status.",
+          "enum": [
+            "operational",
+            "under_construction",
+            "temporarily_closed"
+          ]
+        },
+        {
+          "name": "area_m2",
+          "type": "number",
+          "required": false,
+          "description": "Footprint area (polygon features).",
+          "unit": "m²"
+        },
+        {
+          "name": "office_type",
+          "type": "string",
+          "required": true,
+          "description": "Office.",
+          "enum": [
+            "city_hall",
+            "district_collectorate",
+            "water_department",
+            "electricity_department",
+            "roads_department",
+            "waste_department",
+            "revenue_office",
+            "courts"
+          ]
+        }
+      ]
+    },
+    {
+      "feature_type": "police_station",
+      "label": "Police station",
+      "layer": "public-facilities",
+      "geometry": [
+        "Point"
+      ],
+      "description": "Police station.",
+      "properties": [
+        {
+          "name": "category",
+          "type": "string",
+          "required": true,
+          "description": "Facility category shown to users (for example \"Hospital\")."
+        },
+        {
+          "name": "address",
+          "type": "string",
+          "required": true,
+          "description": "Simulated street address: access road and district."
+        },
+        {
+          "name": "access_road_segment_id",
+          "type": "string",
+          "required": true,
+          "description": "Nearest road segment, used for site access.",
+          "references": [
+            "road_segment"
+          ]
+        },
+        {
+          "name": "access_road_name",
+          "type": "string",
+          "required": true,
+          "description": "Name of the access road."
+        },
+        {
+          "name": "access_distance_m",
+          "type": "number",
+          "required": true,
+          "description": "Distance from the facility to the access road centreline.",
+          "unit": "m"
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "description": "Operating status.",
+          "enum": [
+            "operational",
+            "under_construction",
+            "temporarily_closed"
+          ]
+        },
+        {
+          "name": "station_type",
+          "type": "string",
+          "required": true,
+          "description": "Type.",
+          "enum": [
+            "police_station",
+            "traffic_police_station"
+          ]
+        },
+        {
+          "name": "jurisdiction_district_id",
+          "type": "string",
+          "required": true,
+          "description": "District policed.",
+          "references": [
+            "district"
+          ]
+        }
+      ]
+    },
+    {
+      "feature_type": "fire_station",
+      "label": "Fire station",
+      "layer": "public-facilities",
+      "geometry": [
+        "Point"
+      ],
+      "description": "Fire and rescue station.",
+      "properties": [
+        {
+          "name": "category",
+          "type": "string",
+          "required": true,
+          "description": "Facility category shown to users (for example \"Hospital\")."
+        },
+        {
+          "name": "address",
+          "type": "string",
+          "required": true,
+          "description": "Simulated street address: access road and district."
+        },
+        {
+          "name": "access_road_segment_id",
+          "type": "string",
+          "required": true,
+          "description": "Nearest road segment, used for site access.",
+          "references": [
+            "road_segment"
+          ]
+        },
+        {
+          "name": "access_road_name",
+          "type": "string",
+          "required": true,
+          "description": "Name of the access road."
+        },
+        {
+          "name": "access_distance_m",
+          "type": "number",
+          "required": true,
+          "description": "Distance from the facility to the access road centreline.",
+          "unit": "m"
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "description": "Operating status.",
+          "enum": [
+            "operational",
+            "under_construction",
+            "temporarily_closed"
+          ]
+        },
+        {
+          "name": "fire_engine_count",
+          "type": "integer",
+          "required": true,
+          "description": "Fire engines."
+        },
+        {
+          "name": "response_radius_km",
+          "type": "number",
+          "required": true,
+          "description": "Target response radius.",
+          "unit": "km"
+        }
+      ]
+    },
+    {
+      "feature_type": "public_building",
+      "label": "Public building",
+      "layer": "public-facilities",
+      "geometry": [
+        "Point",
+        "Polygon"
+      ],
+      "description": "Library, post office, community hall or stadium.",
+      "properties": [
+        {
+          "name": "category",
+          "type": "string",
+          "required": true,
+          "description": "Facility category shown to users (for example \"Hospital\")."
+        },
+        {
+          "name": "address",
+          "type": "string",
+          "required": true,
+          "description": "Simulated street address: access road and district."
+        },
+        {
+          "name": "access_road_segment_id",
+          "type": "string",
+          "required": true,
+          "description": "Nearest road segment, used for site access.",
+          "references": [
+            "road_segment"
+          ]
+        },
+        {
+          "name": "access_road_name",
+          "type": "string",
+          "required": true,
+          "description": "Name of the access road."
+        },
+        {
+          "name": "access_distance_m",
+          "type": "number",
+          "required": true,
+          "description": "Distance from the facility to the access road centreline.",
+          "unit": "m"
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "description": "Operating status.",
+          "enum": [
+            "operational",
+            "under_construction",
+            "temporarily_closed"
+          ]
+        },
+        {
+          "name": "area_m2",
+          "type": "number",
+          "required": false,
+          "description": "Footprint area (polygon features).",
+          "unit": "m²"
+        },
+        {
+          "name": "building_type",
+          "type": "string",
+          "required": true,
+          "description": "Type.",
+          "enum": [
+            "library",
+            "post_office",
+            "community_hall",
+            "stadium"
+          ]
+        }
+      ]
+    },
+    {
+      "feature_type": "railway_line",
+      "label": "Railway line",
+      "layer": "transport-facilities",
+      "geometry": [
+        "LineString"
+      ],
+      "description": "Railway track centreline.",
+      "properties": [
+        {
+          "name": "track_count",
+          "type": "integer",
+          "required": true,
+          "description": "Tracks."
+        },
+        {
+          "name": "gauge",
+          "type": "string",
+          "required": true,
+          "description": "Track gauge."
+        },
+        {
+          "name": "electrified",
+          "type": "boolean",
+          "required": true,
+          "description": "Electrified."
+        },
+        {
+          "name": "length_km",
+          "type": "number",
+          "required": true,
+          "description": "Length in the city.",
+          "unit": "km"
+        },
+        {
+          "name": "station_ids",
+          "type": "string[]",
+          "required": true,
+          "description": "Stations on the line, west to east.",
+          "references": [
+            "railway_station"
+          ]
+        }
+      ]
+    },
+    {
+      "feature_type": "railway_station",
+      "label": "Railway station",
+      "layer": "transport-facilities",
+      "geometry": [
+        "Polygon"
+      ],
+      "description": "Railway station.",
+      "properties": [
+        {
+          "name": "category",
+          "type": "string",
+          "required": true,
+          "description": "Facility category shown to users (for example \"Hospital\")."
+        },
+        {
+          "name": "address",
+          "type": "string",
+          "required": true,
+          "description": "Simulated street address: access road and district."
+        },
+        {
+          "name": "access_road_segment_id",
+          "type": "string",
+          "required": true,
+          "description": "Nearest road segment, used for site access.",
+          "references": [
+            "road_segment"
+          ]
+        },
+        {
+          "name": "access_road_name",
+          "type": "string",
+          "required": true,
+          "description": "Name of the access road."
+        },
+        {
+          "name": "access_distance_m",
+          "type": "number",
+          "required": true,
+          "description": "Distance from the facility to the access road centreline.",
+          "unit": "m"
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "description": "Operating status.",
+          "enum": [
+            "operational",
+            "under_construction",
+            "temporarily_closed"
+          ]
+        },
+        {
+          "name": "area_m2",
+          "type": "number",
+          "required": false,
+          "description": "Footprint area (polygon features).",
+          "unit": "m²"
+        },
+        {
+          "name": "station_code",
+          "type": "string",
+          "required": true,
+          "description": "Station code."
+        },
+        {
+          "name": "platform_count",
+          "type": "integer",
+          "required": true,
+          "description": "Platforms."
+        },
+        {
+          "name": "railway_line_id",
+          "type": "string",
+          "required": true,
+          "description": "Line served.",
+          "references": [
+            "railway_line"
+          ]
+        },
+        {
+          "name": "daily_footfall",
+          "type": "integer",
+          "required": true,
+          "description": "Passengers per day."
+        }
+      ]
+    },
+    {
+      "feature_type": "bus_station",
+      "label": "Bus station",
+      "layer": "transport-facilities",
+      "geometry": [
+        "Polygon"
+      ],
+      "description": "Bus terminal or depot.",
+      "properties": [
+        {
+          "name": "category",
+          "type": "string",
+          "required": true,
+          "description": "Facility category shown to users (for example \"Hospital\")."
+        },
+        {
+          "name": "address",
+          "type": "string",
+          "required": true,
+          "description": "Simulated street address: access road and district."
+        },
+        {
+          "name": "access_road_segment_id",
+          "type": "string",
+          "required": true,
+          "description": "Nearest road segment, used for site access.",
+          "references": [
+            "road_segment"
+          ]
+        },
+        {
+          "name": "access_road_name",
+          "type": "string",
+          "required": true,
+          "description": "Name of the access road."
+        },
+        {
+          "name": "access_distance_m",
+          "type": "number",
+          "required": true,
+          "description": "Distance from the facility to the access road centreline.",
+          "unit": "m"
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "description": "Operating status.",
+          "enum": [
+            "operational",
+            "under_construction",
+            "temporarily_closed"
+          ]
+        },
+        {
+          "name": "area_m2",
+          "type": "number",
+          "required": false,
+          "description": "Footprint area (polygon features).",
+          "unit": "m²"
+        },
+        {
+          "name": "bay_count",
+          "type": "integer",
+          "required": true,
+          "description": "Bus bays."
+        },
+        {
+          "name": "daily_departures",
+          "type": "integer",
+          "required": true,
+          "description": "Departures per day."
+        }
+      ]
+    },
+    {
+      "feature_type": "bus_stop",
+      "label": "Bus stop",
+      "layer": "transport-facilities",
+      "geometry": [
+        "Point"
+      ],
+      "description": "Kerbside bus stop.",
+      "properties": [
+        {
+          "name": "category",
+          "type": "string",
+          "required": true,
+          "description": "Facility category shown to users (for example \"Hospital\")."
+        },
+        {
+          "name": "address",
+          "type": "string",
+          "required": true,
+          "description": "Simulated street address: access road and district."
+        },
+        {
+          "name": "access_road_segment_id",
+          "type": "string",
+          "required": true,
+          "description": "Nearest road segment, used for site access.",
+          "references": [
+            "road_segment"
+          ]
+        },
+        {
+          "name": "access_road_name",
+          "type": "string",
+          "required": true,
+          "description": "Name of the access road."
+        },
+        {
+          "name": "access_distance_m",
+          "type": "number",
+          "required": true,
+          "description": "Distance from the facility to the access road centreline.",
+          "unit": "m"
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "description": "Operating status.",
+          "enum": [
+            "operational",
+            "under_construction",
+            "temporarily_closed"
+          ]
+        },
+        {
+          "name": "shelter",
+          "type": "boolean",
+          "required": true,
+          "description": "Shelter present."
+        },
+        {
+          "name": "route_numbers",
+          "type": "string[]",
+          "required": true,
+          "description": "Bus routes stopping here."
+        }
+      ]
+    }
+  ]
+}

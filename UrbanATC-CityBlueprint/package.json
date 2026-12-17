@@ -1,0 +1,41 @@
+{
+  "name": "urbanatc-city-blueprint",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Urban ATC — 2D City Infrastructure Blueprint: a simulated city with separate, aligned infrastructure layers stored as GeoJSON.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -p . && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p .",
+    "generate": "tsx scripts/generate/index.ts",
+    "validate": "tsx scripts/validate.ts",
+    "data": "npm run generate && npm run validate",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@turf/boolean-valid": "^7.5.1",
+    "@turf/boolean-within": "^7.5.1",
+    "@turf/turf": "^7.5.1",
+    "jszip": "^3.10.2",
+    "leaflet": "^1.9.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-leaflet": "^5.0.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/leaflet": "^1.9.23",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "playwright": "^1.66.0",
+    "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.16",
+    "typescript": "~7.0.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  }
+}
