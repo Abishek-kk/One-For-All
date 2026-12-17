@@ -1393,6 +1393,85 @@ adds the two tables. The tests label their data with pytest markers: `real_data`
 OpenStreetMap, `simulated_data` for the shipped sample, and `fixture_data` for records written
 in the test. For example, `pytest -m real_data`.
 
+## Planned-work conflict detection
+
+Finds conflicts between scheduled and ongoing planned works, stores them with their status and
+lets administrators manage them. Deterministic rules
+(`app/intelligence/conflict_rules.py`); no AI, and nothing is executed.
+
+Activities: planned works that are not COMPLETED, CANCELLED or REJECTED, and either still ahead
+of their planned end or IN_PROGRESS. A work still IN_PROGRESS after its planned end has an
+unknown end. Works whose schedule passed without starting are listed, not compared.
+
+Reused, not duplicated: the `planned_works` model, PostGIS (one self-join for the distance
+between work zones or GPS points, zones intersecting, a point inside a zone), the dependency
+graph (`entity_graph` for assets within 50 m of each work or inside its zone; `build_graph`
+for declared dependencies between those assets) and the shared urban state records.
+
+A conflict needs a time ground and at least one other ground:
+
+| Ground | CONFIRMED when | Otherwise POTENTIAL when |
+| --- | --- | --- |
+| `SCHEDULE_OVERLAP` | the recorded schedules overlap | a work's end is unknown (in progress after its planned end) |
+| `SCHEDULE_SEQUENCE` | never | surface work first, then excavation at the same place or road |
+| `LOCATION_OVERLAP` | drawn zones intersect, or a GPS point lies inside the other's zone | within 50 m (extent not recorded, or zones adjoining) |
+| `SAME_ROAD` | both drawn zones cover, or both records name, the same real road segment | each GPS point within 25 m of the same road; or the same road name (not "Unnamed ...") with closures or diversions on both |
+| `SERVICE_AREA` | never (no supply-zone boundaries are held) | both declare the same water, power or waste interruption within 500 m |
+| `SHARED_INFRASTRUCTURE` | both records name the same real asset code | the asset is only near, or inside the zone of, either work |
+| `DEPENDENT_INFRASTRUCTURE` | a CONFIRMED dependency between real assets that both works name, and the work on the supplier declares the matching interruption (`POWER_SUPPLY`/`POWER_SHUTDOWN`, `WATER_SUPPLY`/`WATER_INTERRUPTION`, `ACCESS`/closure or diversion) | anything less: ASSUMED or SIMULATED dependency, asset only nearby, no matching interruption |
+
+The conflict is CONFIRMED only when the schedule overlap and at least one other ground are both
+confirmed; every POTENTIAL conflict lists why it is not confirmed. Proximity never confirms an
+infrastructure conflict: an asset near a work, or even inside its drawn zone, is only spatially
+associated with it, and two nearby assets are never treated as connected. Each conflict explains
+every ground with its evidence, and has a severity (`HIGH`/`MEDIUM`/`LOW`) from listed points:
+confirmed, dependency, rework risk, closures or shutdowns, two departments, starting within
+7 days, both works approved.
+
+Scheduling alternatives, recommended only when the data allows:
+- `RESCHEDULE_AFTER` / `RESCHEDULE_BEFORE` a work that has not started, same duration;
+- `COMBINE` both works into one window at the shared site.
+
+Every slot starts at least 24 h ahead, keeps a 1-day buffer, is checked against every work
+sharing a location, road, service area or asset with the moved work, and never puts excavation
+after surface work. No slot is offered when an end is unknown or both works have started, and
+`alternatives_note` says why.
+
+Storage: `planned_work_conflicts` holds one row per pair of works (`work_a_id < work_b_id`), and
+`work_conflict_events` holds every change. Each detection updates the row:
+- a conflict found again keeps its status;
+- an acknowledged, resolved or dismissed one whose facts changed (schedules, grounds,
+  certainty) is reopened;
+- an open or acknowledged one no longer found is CLEARED, with the reason (e.g.
+  "PW-000123 is now CANCELLED").
+
+Status: `OPEN` → `ACKNOWLEDGED` / `RESOLVED` / `DISMISSED`; `ACKNOWLEDGED` → `RESOLVED` /
+`DISMISSED`; `RESOLVED` / `DISMISSED` → `OPEN` (reopen). Resolutions: `RESCHEDULED`,
+`COMBINED`, `COORDINATED`, `ACCEPTED`, optionally with the chosen alternative. They are
+recorded only: no planned work is changed. Resolving, dismissing and reopening need a reason of
+at least 10 characters. Administrators cannot manage a conflict involving their own submission.
+Changes are audited on both works (`PLANNED_WORK_CONFLICT_<EVENT>`). The database refuses:
+- an unordered pair;
+- a CONFIRMED conflict without a confirmed overlap and a second confirmed ground;
+- a resolution on a conflict that is not RESOLVED;
+- a decision without its reason.
+
+| Endpoint (`SUBMISSION_REVIEW`) | Purpose |
+| --- | --- |
+| `POST /api/v1/planned-work-conflicts/detect` `{"work_id": null}` | Detect and store; city-wide (central administrators) or for one work in your scope |
+| `GET /api/v1/planned-work-conflicts?status=&certainty=&conflict_type=&severity=&department=&work_id=` | Stored conflicts you can see, open and severe first |
+| `GET /api/v1/planned-work-conflicts/{id}` | One conflict with grounds, explanation, alternatives and events |
+| `POST /api/v1/planned-work-conflicts/{id}/acknowledge` | `{"note": optional}` |
+| `POST /api/v1/planned-work-conflicts/{id}/resolve` | `{"resolution", "note", "alternative_id": optional}` |
+| `POST /api/v1/planned-work-conflicts/{id}/dismiss` | `{"note"}` |
+| `POST /api/v1/planned-work-conflicts/{id}/reopen` | `{"note"}` |
+
+Detection always runs city-wide as Urban ATC, so stored results do not depend on who ran it. To
+read or manage a conflict you need access to both works: central administrators see every
+conflict, department administrators those between their own department's works (others: 404;
+a run reports how many it found that you cannot see). Other departments' non-public assets are
+withheld from department readers' grounds. Migration 0012 adds the two tables.
+
 ## Run the server
 
 ```bash

@@ -12,6 +12,7 @@ from app.api.v1.endpoints import (
     planned_works,
     urban_state,
     users,
+    work_conflicts,
 )
 
 api_router = APIRouter()
@@ -20,6 +21,7 @@ api_router.include_router(auth.router)
 api_router.include_router(users.router)
 api_router.include_router(incidents.router)
 api_router.include_router(planned_works.router)
+api_router.include_router(work_conflicts.router)
 api_router.include_router(gis.router)
 api_router.include_router(urban_state.router)
 api_router.include_router(urban_state.graph_router)

@@ -18,6 +18,7 @@ from app.models.prioritisation import IncidentPriority, PriorityRun
 from app.models.task import Task, TaskProgressUpdate
 from app.models.user import Role, User
 from app.models.verification import Verification
+from app.models.work_conflict import PlannedWorkConflict, WorkConflictEvent
 
 __all__ = [
     "ActionPlan",
@@ -37,6 +38,7 @@ __all__ = [
     "Notification",
     "Place",
     "PlannedWork",
+    "PlannedWorkConflict",
     "PriorityChange",
     "PriorityOverride",
     "PriorityRun",
@@ -45,4 +47,5 @@ __all__ = [
     "TaskProgressUpdate",
     "User",
     "Verification",
+    "WorkConflictEvent",
 ]

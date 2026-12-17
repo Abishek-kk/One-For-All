@@ -325,6 +325,61 @@ class CoordinationRequirement(StrEnum):
     HEAVY_MACHINERY = "HEAVY_MACHINERY"
 
 
+class ConflictCertainty(StrEnum):
+    """How firmly a planned-work conflict is established (app.intelligence.conflict_rules)."""
+
+    # The recorded schedules overlap AND a location, road or infrastructure ground rests on
+    # recorded data: drawn work zones, asset codes named by both works, or a CONFIRMED
+    # dependency between real assets. Never on geographical proximity alone.
+    CONFIRMED = "CONFIRMED"
+    # Possible, not established: approximate locations, proximity, an unknown end date,
+    # an unverified or simulated dependency, or declared requirements only.
+    POTENTIAL = "POTENTIAL"
+
+
+class ConflictType(StrEnum):
+    """One ground of a planned-work conflict. A conflict needs a time ground (overlap or a
+    rework sequence) and at least one location, road, service or infrastructure ground."""
+
+    SCHEDULE_OVERLAP = "SCHEDULE_OVERLAP"
+    SCHEDULE_SEQUENCE = "SCHEDULE_SEQUENCE"
+    LOCATION_OVERLAP = "LOCATION_OVERLAP"
+    SAME_ROAD = "SAME_ROAD"
+    SERVICE_AREA = "SERVICE_AREA"
+    SHARED_INFRASTRUCTURE = "SHARED_INFRASTRUCTURE"
+    DEPENDENT_INFRASTRUCTURE = "DEPENDENT_INFRASTRUCTURE"
+
+
+class ConflictStatus(StrEnum):
+    """OPEN when detected; administrators acknowledge, resolve or dismiss it. CLEARED when a
+    later detection no longer finds it (a work closed or was changed)."""
+
+    OPEN = "OPEN"
+    ACKNOWLEDGED = "ACKNOWLEDGED"
+    RESOLVED = "RESOLVED"
+    DISMISSED = "DISMISSED"
+    CLEARED = "CLEARED"
+
+
+class ConflictResolution(StrEnum):
+    """How the departments settled a conflict. Recorded only: no planned work is changed."""
+
+    RESCHEDULED = "RESCHEDULED"
+    COMBINED = "COMBINED"
+    COORDINATED = "COORDINATED"
+    ACCEPTED = "ACCEPTED"
+
+
+class ConflictEventType(StrEnum):
+    DETECTED = "DETECTED"
+    UPDATED = "UPDATED"
+    ACKNOWLEDGED = "ACKNOWLEDGED"
+    RESOLVED = "RESOLVED"
+    DISMISSED = "DISMISSED"
+    REOPENED = "REOPENED"
+    CLEARED = "CLEARED"
+
+
 class VerificationReferenceType(StrEnum):
     INCIDENT = "INCIDENT"
     PLANNED_WORK = "PLANNED_WORK"

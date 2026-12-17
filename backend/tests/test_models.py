@@ -34,6 +34,8 @@ EXPECTED_TABLES = {
     "priority_changes",
     "impact_coordinations",
     "impact_findings",
+    "planned_work_conflicts",
+    "work_conflict_events",
 }
 
 # Foreign keys deliberately left without an index, with the reason.
