@@ -4,6 +4,7 @@ from fastapi import APIRouter
 
 from app.api.v1.endpoints import (
     auth,
+    decision_agent,
     gis,
     health,
     incidents,
@@ -23,3 +24,4 @@ api_router.include_router(gis.router)
 api_router.include_router(urban_state.router)
 api_router.include_router(urban_state.graph_router)
 api_router.include_router(intelligence.router)
+api_router.include_router(decision_agent.router)

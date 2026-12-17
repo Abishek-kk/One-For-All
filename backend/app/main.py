@@ -13,6 +13,8 @@ from app.core.config import Settings, get_settings
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import configure_logging, get_logger
 from app.db.session import Database
+from app.intelligence.decision_agent import build_agent
+from app.intelligence.decision_explainer import build_explainer
 from app.intelligence.gemini import build_interpreter
 from app.schemas.common import ErrorResponse
 
@@ -77,6 +79,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.token_verifier = build_token_verifier(settings)
     # Gemini incident interpreter; None without GEMINI_API_KEY (analysis runs rule-based only).
     app.state.incident_interpreter = build_interpreter(settings)
+    # The single central decision agent (UrbanATCDecisionAgent) for all four departments. Its
+    # Gemini explanation step is None without GEMINI_API_KEY (decisions stay rule-based).
+    app.state.decision_explainer = build_explainer(settings)
+    app.state.decision_agent = build_agent(
+        app.state.incident_interpreter, app.state.decision_explainer
+    )
 
     if settings.CORS_ORIGINS:
         app.add_middleware(

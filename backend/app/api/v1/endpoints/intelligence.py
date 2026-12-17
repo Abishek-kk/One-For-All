@@ -15,6 +15,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request, status
 from sqlalchemy.orm import Session
 
+from app.api.v1.endpoints import decision_agent as decision_endpoint
 from app.api.v1.endpoints.auth import AUTH_RESPONSES
 from app.api.v1.endpoints.urban_state import Dependencies, get_dependencies
 from app.auth.dependencies import CurrentUser, require_permissions
@@ -154,18 +155,21 @@ def analysis_history(
     description="For anyone who may view the incident (field workers: their own reports). "
     "Only analyses built within the reader's own visibility are returned. While the automatic "
     "analysis of a new incident runs, `state` is PENDING: poll again after "
-    "`poll_after_seconds`.",
+    "`poll_after_seconds`. `decision` carries the central agent's latest coordinated decision "
+    "visible to the reader, when one has been run.",
 )
 def incident_analysis(
     incident_id: uuid.UUID, user: CurrentUser, session: DbSession
 ) -> IncidentAnalysisStatus:
     state = service.analysis_state(session, user, incident_id)
+    decision = state.get("decision")
     return IncidentAnalysisStatus.model_validate(
         {
             **state,
             "incident": IncidentOut.model_validate(state["incident"]),
             "analysis": to_response(state["analysis"]) if state["analysis"] else None,
             "poll_after_seconds": POLL_AFTER_SECONDS if state["state"] == "PENDING" else None,
+            "decision": decision_endpoint.to_response(decision) if decision else None,
         }
     )
 

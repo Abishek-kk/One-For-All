@@ -136,8 +136,9 @@ def build_prompt(report: dict[str, Any]) -> str:
     return f"{INSTRUCTIONS}\nReport (JSON):\n{json.dumps(report, ensure_ascii=False, indent=2)}"
 
 
-def parse_response(payload: Any) -> IncidentInterpretation:
-    """The interpretation inside a generateContent response body, or InvalidInterpretation."""
+def validate_candidate[M: BaseModel](payload: Any, schema: type[M]) -> M:
+    """The JSON object inside a generateContent response body, validated against `schema`,
+    or InvalidInterpretationError."""
     try:
         candidate = payload["candidates"][0]
     except (KeyError, IndexError, TypeError):
@@ -151,7 +152,7 @@ def parse_response(payload: Any) -> IncidentInterpretation:
     except (KeyError, TypeError, json.JSONDecodeError):
         raise InvalidInterpretationError("The response is not valid JSON.") from None
     try:
-        return IncidentInterpretation.model_validate(data)
+        return schema.model_validate(data)
     except ValidationError as exc:
         fields = sorted({".".join(str(p) for p in e["loc"]) or "body" for e in exc.errors()})
         raise InvalidInterpretationError(
@@ -159,8 +160,14 @@ def parse_response(payload: Any) -> IncidentInterpretation:
         ) from None
 
 
-class GeminiInterpreter:
-    """Calls models/{model}:generateContent with JSON output, temperature 0."""
+def parse_response(payload: Any) -> IncidentInterpretation:
+    """The interpretation inside a generateContent response body, or InvalidInterpretation."""
+    return validate_candidate(payload, IncidentInterpretation)
+
+
+class GeminiClient:
+    """Calls models/{model}:generateContent with JSON output, temperature 0. Shared by the
+    incident interpreter and the decision agent's explanation step."""
 
     def __init__(
         self,
@@ -177,9 +184,10 @@ class GeminiInterpreter:
         self._timeout = timeout
         self._transport = transport
 
-    def interpret(self, report: dict[str, Any]) -> IncidentInterpretation:
+    def generate_json(self, prompt: str) -> Any:
+        """The raw response body, or InterpreterUnavailableError / InvalidInterpretationError."""
         body = {
-            "contents": [{"role": "user", "parts": [{"text": build_prompt(report)}]}],
+            "contents": [{"role": "user", "parts": [{"text": prompt}]}],
             "generationConfig": {"temperature": 0, "responseMimeType": "application/json"},
         }
         try:
@@ -198,19 +206,29 @@ class GeminiInterpreter:
             logger.warning("Gemini request failed", extra={"status": response.status_code})
             raise InterpreterUnavailableError(f"Gemini answered HTTP {response.status_code}.")
         try:
-            payload = response.json()
+            return response.json()
         except ValueError:
             raise InvalidInterpretationError("The response body is not JSON.") from None
-        return parse_response(payload)
+
+
+class GeminiInterpreter(GeminiClient):
+    def interpret(self, report: dict[str, Any]) -> IncidentInterpretation:
+        return parse_response(self.generate_json(build_prompt(report)))
+
+
+def client_options(settings: Settings) -> dict[str, Any] | None:
+    """Constructor arguments for a Gemini client, or None when no API key is configured."""
+    if settings.GEMINI_API_KEY is None:
+        return None
+    return {
+        "api_key": settings.GEMINI_API_KEY.get_secret_value(),
+        "model": settings.GEMINI_MODEL,
+        "base_url": settings.GEMINI_API_URL,
+        "timeout": settings.GEMINI_TIMEOUT_SECONDS,
+    }
 
 
 def build_interpreter(settings: Settings) -> IncidentInterpreter | None:
     """The Gemini interpreter, or None when no API key is configured."""
-    if settings.GEMINI_API_KEY is None:
-        return None
-    return GeminiInterpreter(
-        api_key=settings.GEMINI_API_KEY.get_secret_value(),
-        model=settings.GEMINI_MODEL,
-        base_url=settings.GEMINI_API_URL,
-        timeout=settings.GEMINI_TIMEOUT_SECONDS,
-    )
+    options = client_options(settings)
+    return GeminiInterpreter(**options) if options else None

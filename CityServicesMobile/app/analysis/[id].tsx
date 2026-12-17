@@ -6,6 +6,7 @@ import { AppearanceBadge, QueryView, Section } from '@/components/common';
 import {
   AiUnderstanding,
   AnalysisStateNotice,
+  CoordinatedDecision,
   DepartmentImpacts,
   ImpactFlow,
   IncidentOverview,
@@ -98,6 +99,12 @@ function AnalysisDetail({ incidentId, view }: { incidentId: string; view: Incide
       <Section title="Incident Overview">
         <IncidentOverview incident={view.incident} />
       </Section>
+
+      {view.decision ? (
+        <Section title="Coordinated Decision">
+          <CoordinatedDecision decision={view.decision} />
+        </Section>
+      ) : null}
 
       {analysis ? (
         <>

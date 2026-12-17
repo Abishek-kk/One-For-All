@@ -2,6 +2,7 @@
 
 from app.db.base import Base
 from app.models.action_plan import ActionPlan, Approval
+from app.models.agent_decision import AgentDecision
 from app.models.asset import InfrastructureAsset
 from app.models.audit import AuditLog
 from app.models.department import Department
@@ -17,6 +18,7 @@ from app.models.verification import Verification
 
 __all__ = [
     "ActionPlan",
+    "AgentDecision",
     "Approval",
     "AuditLog",
     "Base",

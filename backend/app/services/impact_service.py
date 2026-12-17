@@ -63,7 +63,7 @@ def _impact(
     }
 
 
-def _place_record(place: dict[str, Any], now: datetime) -> dict[str, Any]:
+def place_record(place: dict[str, Any], now: datetime) -> dict[str, Any]:
     rel = reliability.classify(
         data_source=place["data_source"],
         updated_at=place["updated_at"],
@@ -158,7 +158,7 @@ def potential_impacts(
             places.append(
                 _impact(
                     incident.id,
-                    _place_record(place, now),
+                    place_record(place, now),
                     relationship_type=RelationshipType.NEAR_IMPORTANT_PLACE,
                     basis=RelationshipBasis.SPATIAL,
                     distance_m=place["distance_m"],

@@ -50,7 +50,7 @@ from app.intelligence.gemini import (
     InterpreterUnavailableError,
     InvalidInterpretationError,
 )
-from app.models import AuditLog, Incident, IncidentAnalysis, InfrastructureAsset
+from app.models import AgentDecision, AuditLog, Incident, IncidentAnalysis, InfrastructureAsset
 from app.models.enums import (
     AnalysisReviewStatus,
     AnalysisStatus,
@@ -803,8 +803,9 @@ def analysis_state(
     *,
     now: datetime | None = None,
 ) -> dict[str, Any]:
-    """The incident (for anyone who may view it: field workers their own reports) and its
-    latest analysis visible to the reader, or why there is none."""
+    """The incident (for anyone who may view it: field workers their own reports), its
+    latest analysis visible to the reader (or why there is none), and the central agent's
+    latest decision visible to the reader."""
     incident = incident_service.get_visible(session, user, incident_id)
     filters = [IncidentAnalysis.incident_id == incident.id]
     if (clause := _visible(user)) is not None:
@@ -823,6 +824,16 @@ def analysis_state(
         )
     )
     event = _last_event(session, incident.id)
+    decision_filters = [AgentDecision.incident_id == incident.id]
+    if user.scope is not AccessScope.CITY:
+        decision_filters.append(AgentDecision.visibility == visibility_of(user))
+    # The central agent's latest decision built within the reader's visibility (Phase 11).
+    decision = session.scalars(
+        select(AgentDecision)
+        .where(*decision_filters)
+        .order_by(AgentDecision.created_at.desc(), AgentDecision.id)
+        .limit(1)
+    ).first()
     state, message = derive_state(
         has_visible=latest is not None,
         any_analysis=any_analysis,
@@ -837,6 +848,7 @@ def analysis_state(
         "analysis": latest,
         "last_event_at": event.created_at if event else None,
         "can_request_analysis": can_request_analysis(user, incident),
+        "decision": decision,
     }
 
 

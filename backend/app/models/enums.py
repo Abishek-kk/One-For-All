@@ -140,6 +140,15 @@ class AnalysisReviewStatus(StrEnum):
     REJECTED = "REJECTED"
 
 
+class DecisionType(StrEnum):
+    """What the central decision agent (UrbanATCDecisionAgent) was asked to decide on."""
+
+    # Coordinated response recommendation for a reported incident.
+    INCIDENT_RESPONSE = "INCIDENT_RESPONSE"
+    # Coordination check of planned work before it is approved (never an approval).
+    PLANNED_WORK_PREFLIGHT = "PLANNED_WORK_PREFLIGHT"
+
+
 class ImpactStatus(StrEnum):
     """How well a (cascading) impact is supported. Never a statement that it happened,
     except CONFIRMED."""

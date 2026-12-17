@@ -26,6 +26,7 @@ EXPECTED_TABLES = {
     "notifications",
     "places",
     "incident_analyses",
+    "agent_decisions",
 }
 
 # Foreign keys deliberately left without an index, with the reason.

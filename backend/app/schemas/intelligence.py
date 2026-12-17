@@ -25,6 +25,7 @@ from app.models.enums import (
     RiskLevel,
 )
 from app.schemas.base import InputSchema
+from app.schemas.decision_agent import DecisionResponse
 from app.schemas.reports import IncidentOut
 
 Source = Literal["RULE", "AI"]
@@ -240,6 +241,11 @@ class IncidentAnalysisStatus(BaseModel):
         description="Whether the reader may run a new analysis (department or central admins)"
     )
     poll_after_seconds: int | None = Field(description="Set while PENDING")
+    decision: DecisionResponse | None = Field(
+        default=None,
+        description="The latest coordinated decision of the central agent visible to the "
+        "reader, if one has been run (recommendations only, nothing executed)",
+    )
 
 
 class RecentAnalysisItem(BaseModel):

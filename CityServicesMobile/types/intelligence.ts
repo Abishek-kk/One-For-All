@@ -187,6 +187,106 @@ export interface IncidentAnalysisView {
   poll_after_seconds: number | null;
   /** Prototype simulation computed on the device, not a server result. */
   simulated?: boolean;
+  /** The central agent's latest coordinated decision visible to the user, if one was run. */
+  decision?: AgentDecision | null;
+}
+
+/* ------------------------------------------------------------------------------------------
+ * Central decision agent (UrbanATCDecisionAgent), backend/app/schemas/decision_agent.py.
+ * Recommendations only: nothing in a decision has been executed.
+ * ---------------------------------------------------------------------------------------- */
+
+/** One of the four departments, or the central administrator. */
+export type ActionOwner = ServerDepartmentCode | 'CENTRAL_COORDINATION';
+export type ActionPriority = 'IMMEDIATE' | 'HIGH' | 'MEDIUM' | 'LOW';
+
+export interface AgentRecommendedAction {
+  action_id: string;
+  department: ActionOwner;
+  kind: 'ESCALATE' | 'VERIFY' | 'CONTAIN' | 'PROTECT' | 'COORDINATE' | 'SCHEDULE' | 'INFORM';
+  action: string;
+  reason: string;
+  priority: ActionPriority;
+  /** The priority criterion the action serves, e.g. LIFE_SAFETY. */
+  priority_rule: string;
+  supporting_evidence: string[];
+  evidence_refs: string[];
+  verification_required: boolean;
+  verification_requirement: string | null;
+  /** Actions to complete first (from conflict resolution). */
+  depends_on: string[];
+  source: 'RULE';
+  status: 'RECOMMENDED';
+}
+
+export interface AgentInvolvedDepartment {
+  department: ServerDepartmentCode;
+  /** PRIMARY owns it; COORDINATING: real data supports an impact; VERIFY_ONLY: only
+   * simulated or unverified data suggests one, so it is asked to confirm, not to act. */
+  role: 'PRIMARY' | 'COORDINATING' | 'VERIFY_ONLY';
+  strongest_impact: ImpactStatus | null;
+  reason: string;
+  impact_ids: string[];
+}
+
+export interface AgentConflict {
+  conflict_id: string;
+  rule_id: string;
+  departments: ActionOwner[];
+  action_ids: string[];
+  description: string;
+  reason: string;
+  options: { option_id: string; description: string; protects: string[]; compromises: string[] }[];
+  recommended_option_id: string;
+  resolution_explanation: string;
+  requires_human_review: boolean;
+}
+
+export interface AgentDecision {
+  decision_id: string;
+  decision_type: 'INCIDENT_RESPONSE' | 'PLANNED_WORK_PREFLIGHT';
+  incident_id: string | null;
+  planned_work_id: string | null;
+  summary: string;
+  primary_department: ServerDepartmentCode;
+  involved_departments: AgentInvolvedDepartment[];
+  recommended_actions: AgentRecommendedAction[];
+  supporting_evidence: {
+    evidence_id: string;
+    type: string;
+    source: string | null;
+    detail: string;
+    simulated: boolean;
+  }[];
+  data_reliability: {
+    overall: 'VERIFIED_DATA' | 'MIXED' | 'UNVERIFIED_DATA' | 'SIMULATED_DATA' | 'INSUFFICIENT_DATA';
+    simulated_records: string[];
+    explanation: string;
+  };
+  conflicts: AgentConflict[];
+  risk_level: RiskLevel;
+  risk_explanation: string;
+  confidence_level: ConfidenceLevel;
+  confidence_explanation: string;
+  missing_information: {
+    item: string;
+    kind: 'DATASET' | 'REPORT' | 'VERIFICATION' | 'ACCESS';
+    source: ResultSource;
+  }[];
+  human_review_required: true;
+  immediate_review_required: boolean;
+  human_review_reasons: string[];
+  execution_status: 'NOT_EXECUTED';
+  ai_explanation: {
+    status: 'SUCCEEDED' | 'NOT_CONFIGURED' | 'UNAVAILABLE' | 'INVALID_RESPONSE';
+    label: string;
+    summary: string | null;
+    action_rationales: Record<string, string>;
+    cautions: string[];
+  };
+  model_name: string;
+  review: { status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'MODIFICATION_REQUESTED' };
+  generated_at: string;
 }
 
 /** GET /intelligence/analyses/recent */

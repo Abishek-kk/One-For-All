@@ -1056,6 +1056,69 @@ Abridged response:
  "review": {"status": "PENDING_REVIEW", "…": null}, "analyzed_at": "2026-12-17T10:00:00Z"}
 ```
 
+## Central decision agent (Phase 11)
+
+One agent, `UrbanATCDecisionAgent` (`app/intelligence/decision_agent.py`), analyses and
+coordinates all four departments. There are no per-department agents: department knowledge is
+data (playbooks and rules) inside one deterministic engine. Built once at startup
+(`app.state.decision_agent`). It **recommends only**: every decision has
+`execution_status: "NOT_EXECUTED"`, `human_review_required: true` and review status `PENDING`
+(the approval workflow arrives in the next phase).
+
+| Endpoint (`SUBMISSION_REVIEW`, within scope) | Purpose |
+| --- | --- |
+| `POST /api/v1/decision-agent/incidents/{id}/decide` | Coordinated decision for an incident (201, stored) |
+| `POST /api/v1/decision-agent/planned-works/{id}/analyze` | Preflight coordination of planned work (201, stored; never approves or rejects) |
+| `GET /api/v1/decision-agent/decisions/{decision_id}` | One stored decision |
+| `GET /api/v1/decision-agent/incidents/{id}/decisions` | Incident decision history, newest first |
+| `GET /api/v1/decision-agent/planned-works/{id}/decisions` | Preflight history, newest first |
+
+`GET /api/v1/intelligence/incidents/{id}/analysis` (the mobile AI Analysis screen) now also
+returns `decision`: the latest decision visible to the reader, or `null`.
+
+**How a decision is made.**
+
+| Step | Source | Code |
+| --- | --- | --- |
+| Incident analysis: classification, Gemini reading of the report, GIS + dependency + rule cascade, confidence, risk | existing Phase 09-10 pipeline, reused | `service.analyze` |
+| Overlapping planned works (time window) and active incidents nearby | PostGIS | `decision_agent.nearby_activities` |
+| Dataset coverage per department (missing or simulated-only datasets) | shared state | `decision_agent.dataset_coverage` |
+| Department playbooks, department involvement, cross-department actions, conflicts, priority rules | deterministic | `decision_rules.py` |
+| Plain-language explanation of the finished decision | Gemini (optional) | `decision_explainer.py` |
+
+Planned-work preflight uses the dependency graph around the work zone, important places,
+the work's coordination requirements, overlapping works in its time window and active
+incidents, through the same engine.
+
+**Department involvement** is graded by evidence, never by proximity alone: `PRIMARY`;
+`COORDINATING` (a confirmed or potential impact backed by real data: reported condition,
+declared dependency, stated requirement, overlapping activity); `VERIFY_ONLY` (only simulated,
+assumed or outdated data suggests an impact, so the department is asked to confirm the data).
+Assets that are merely nearby, and rules whose condition the report does not mention
+(`UNKNOWN`), involve nobody; they become on-site checks and missing information.
+
+**Conflicts** (for example water repair vs electrical safety, work zone vs traffic and
+hospital access, planned work overlapping an incident, resurfacing vs buried-utility work,
+power shutdown vs dependent assets) list their options with what each protects and
+compromises. The preferred option is the one whose most important compromise is least
+important under this fixed order: `LIFE_SAFETY` > `CRITICAL_FACILITIES` >
+`CRITICAL_INFRASTRUCTURE` > `INCIDENT_CONTAINMENT` > `PUBLIC_SERVICE_CONTINUITY` >
+`SCHEDULE_CONVENIENCE`. It is a stated rule, not an optimisation, and conflicts touching the
+first two criteria require human review. A preferred sequence is written into the actions'
+`depends_on`.
+
+**Gemini** only explains the decision already made (`ai_explanation`). It receives the
+decision facts without coordinates or personal data, cannot add or change actions (rationales
+for unknown action IDs are discarded), and any failure leaves the rule-based decision intact
+with `ai_explanation.status` `NOT_CONFIGURED`, `UNAVAILABLE` or `INVALID_RESPONSE`.
+
+**Storage.** Table `agent_decisions` (migration 0008): one row per run (history), the full
+validated `decision_result` (JSONB), `decision_type`, the incident or planned work (a check
+constraint allows exactly the one matching the type), `source_analysis_id`, `risk_level`,
+`immediate_review_required`, `model_name`, `ai_status`, `visibility` and `review_status`
+(`PENDING`). Each run is audited as `AGENT_DECISION_GENERATED`. Visibility works as for
+analyses: department admins see only decisions built within their own visibility.
+
 ## Run the server
 
 ```bash
