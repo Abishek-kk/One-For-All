@@ -1,0 +1,26 @@
+{
+  "_comment": "Explicit infrastructure dependencies (see app/gis/dependencies.py). The entries below link SIMULATED sample assets only, so they are always reported with basis SIMULATED: they illustrate the format and are not real dependencies. Add real ones with basis CONFIRMED and an evidence reference, or ASSUMED.",
+  "dependencies": [
+    {
+      "dependent": "SIM-WTR-AST-005",
+      "depends_on": "SIM-ELE-TRF-002",
+      "dependency_type": "POWER_SUPPLY",
+      "basis": "SIMULATED",
+      "note": "Sample: pumping station fed by the nearest sample transformer (about 200 m)."
+    },
+    {
+      "dependent": "SIM-WTR-AST-006",
+      "depends_on": "SIM-ELE-TRF-006",
+      "dependency_type": "POWER_SUPPLY",
+      "basis": "SIMULATED",
+      "note": "Sample: overhead tank booster pumps fed by a sample transformer."
+    },
+    {
+      "dependent": "SIM-WTR-AST-006",
+      "depends_on": "SIM-WTR-AST-005",
+      "dependency_type": "WATER_SUPPLY",
+      "basis": "SIMULATED",
+      "note": "Sample: overhead tank filled from the sample pumping station."
+    }
+  ]
+}

@@ -10,13 +10,15 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, status
 
 from app.api.v1.endpoints.auth import AUTH_RESPONSES
+from app.api.v1.endpoints.urban_state import Dependencies
 from app.auth.dependencies import CurrentUser, require_permissions
 from app.core.security import AuthenticatedUser, Permission
 from app.db.session import DbSession
 from app.models.enums import IncidentStatus
 from app.schemas.common import ErrorResponse
 from app.schemas.reports import IncidentOut, IncidentStatusUpdate, IncidentSubmit, Page
-from app.services import incident_service
+from app.schemas.urban_state import PotentialImpactsResponse
+from app.services import impact_service, incident_service
 
 router = APIRouter(
     prefix="/incidents",
@@ -86,3 +88,31 @@ def update_incident_status(
 ) -> IncidentOut:
     incident = incident_service.change_status(session, user, incident_id, body.status, body.note)
     return IncidentOut.model_validate(incident)
+
+
+@router.get(
+    "/{incident_id}/potential-impacts",
+    summary="Infrastructure and places that may be affected (for assessment)",
+    description="Nearby infrastructure (PostGIS), assets inside the incident's drawn area, "
+    "nearby important places, and assets with a declared dependency on a nearby asset. These "
+    "are candidates for assessment, never confirmed damage. Only records you may see are used.",
+)
+def potential_impacts(
+    incident_id: uuid.UUID,
+    user: CurrentUser,
+    session: DbSession,
+    deps: Dependencies,
+    radius_m: Annotated[float, Query(gt=0, le=2000, description="Asset search radius")] = 200,
+    place_radius_m: Annotated[
+        float, Query(gt=0, le=5000, description="Important place search radius")
+    ] = 500,
+) -> PotentialImpactsResponse:
+    result = impact_service.potential_impacts(
+        session,
+        user,
+        incident_id,
+        radius_m=radius_m,
+        place_radius_m=place_radius_m,
+        dependencies=deps,
+    )
+    return PotentialImpactsResponse.model_validate(result)

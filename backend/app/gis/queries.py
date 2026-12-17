@@ -201,6 +201,7 @@ def nearby_places(
         Place.tags,
         Place.data_source,
         Place.source_ref,
+        Place.updated_at,
         func.ST_Y(Place.location).label("latitude"),
         func.ST_X(Place.location).label("longitude"),
         distance.label("distance_m"),
@@ -224,6 +225,7 @@ def nearby_places(
             "address": _address(row.tags),
             "data_source": row.data_source,
             "source_ref": row.source_ref,
+            "updated_at": row.updated_at,
         }
         for row in session.execute(statement)
     ]

@@ -6,6 +6,10 @@ from app.models.enums import AssetCategory, DataReliability, DepartmentCode
 
 OPENSTREETMAP = "OPENSTREETMAP"
 SIMULATED = "SIMULATED"
+# Sources of operational records (shared urban state), not of infrastructure registers.
+FIELD_REPORT = "FIELD_REPORT"  # an incident reported by a person
+AUTOMATED_SOURCE = "AUTOMATED_SOURCE"  # an incident raised with no reporting user
+DEPARTMENT_SUBMISSION = "DEPARTMENT_SUBMISSION"  # planned work submitted by a department
 
 # Public map data: any signed-in user may see it. Everything else (official registers,
 # simulated stand-ins for them) is visible to the owning department and central admins only.

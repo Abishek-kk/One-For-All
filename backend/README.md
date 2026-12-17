@@ -105,7 +105,9 @@ backend/
 │   │   └── organization.py, asset.py, incident.py, coordination.py, records.py
 │   │                            Create / Update / Response schemas per model
 │   ├── services/                system_service.py, incident_service.py,
-│   │                            planned_work_service.py, reports.py (shared helpers)
+│   │                            planned_work_service.py, reports.py (shared helpers),
+│   │                            urban_state.py, reliability.py, dependency_graph.py,
+│   │                            impact_service.py (shared state, graph, potential impacts)
 │   ├── repositories/
 │   └── utils/geo.py             GeoJSON <-> PostGIS conversion
 ├── alembic/
@@ -115,7 +117,8 @@ backend/
 │                                0006 places table + WATER_ASSET category
 ├── data/
 │   ├── osm/chennai-central/     OpenStreetMap layers as GeoJSON (raw/ cache is git-ignored)
-│   └── simulated/               SIMULATED sample infrastructure (GeoJSON)
+│   ├── simulated/               SIMULATED sample infrastructure (GeoJSON)
+│   └── dependencies/            Explicit infrastructure dependencies (JSON)
 ├── tests/
 │   ├── test_health.py           No database needed
 │   ├── test_database.py         No database needed
@@ -784,6 +787,174 @@ Place marker: `{"id", "name", "category", "latitude", "longitude", "distance_m",
 
 Show the `attribution` string on the map when it is present (ODbL requirement), and badge
 features with `properties.simulated === true` as "Sample data".
+
+## Shared urban state and dependency graph
+
+Read-only views built from the existing tables on every request; nothing is copied into a
+second store. Every endpoint needs a Firebase ID token and returns only what the caller may see
+anyway: assets = public map data + own department (central admins: all); incidents and planned
+works = own submissions (field workers) / own department (department admins) / all (central).
+
+| Endpoint | Returns |
+| --- | --- |
+| `GET /api/v1/urban-state/overview` | Incident, planned-work and asset counts, per-department summaries, reliability summary |
+| `GET /api/v1/urban-state/entities?entity_type=&department=&reliability=&active_only=&include_simulated=&limit=50&offset=0` | Assets, incidents and planned works as one list, most recently updated first |
+| `GET /api/v1/dependency-graph/{entity_id}?radius_m=100` | Graph nodes and edges around an asset, incident or planned work |
+| `GET /api/v1/incidents/{incident_id}/potential-impacts?radius_m=200&place_radius_m=500` | Nearby infrastructure and important places, dependencies, potentially affected entities |
+
+Code: `app/services/urban_state.py`, `reliability.py`, `dependency_graph.py`,
+`impact_service.py`; `app/gis/dependencies.py`; endpoints in
+`app/api/v1/endpoints/urban_state.py` and `incidents.py`.
+
+### Reliability classification
+
+Each record gets one `reliability.status` with the `reasons`, `data_source`,
+`source_timestamp` (last update) and `verified_at` behind it. It is a category, not a score.
+First matching rule wins:
+
+| Status | When |
+| --- | --- |
+| `SIMULATED` | `data_source` is `SIMULATED`. Always wins: sample data is never shown as real or verified. |
+| `UNKNOWN` | Data source, last-updated timestamp or GPS location is missing. |
+| `OUTDATED` | Asset marked OUTDATED or not verified/updated for 365 days; open incident not updated for 7 days; open planned work not updated for 30 days or still open after its planned end. Closed records are never outdated. |
+| `VERIFIED` | A recorded verification exists: an asset marked VERIFIED (with `last_verified_at`); for incidents and planned works, a decided VERIFIED `verifications` row or an admin's audited status change to VERIFIED / APPROVED. |
+| `UNVERIFIED` | Everything else that is real: field reports, OpenStreetMap data, department submissions, disputed assets. |
+
+A field report is never verified by being submitted. Incident `data_source` is
+`FIELD_REPORT` (has a reporter) or `AUTOMATED_SOURCE`; planned work is
+`DEPARTMENT_SUBMISSION`.
+
+### Dependency graph
+
+A NetworkX `MultiDiGraph` built per request around one entity. Nodes are shared-state records
+(entity ID, type, department, location, verification status, data source, reliability). Edges
+exist only for a supported relationship, and each states its `basis`:
+
+| `relationship_type` | `basis` | Meaning |
+| --- | --- | --- |
+| `SPATIAL_PROXIMITY` | `SPATIAL` | Within `radius_m` (PostGIS). Nearby only, **not** a connection or dependency. Centre → asset only; nearby assets are never linked to each other. |
+| `WITHIN_AFFECTED_AREA` | `SPATIAL` | The asset intersects the area drawn on the incident. |
+| `DEPENDS_ON` | `CONFIRMED` / `ASSUMED` / `SIMULATED` | Declared in `data/dependencies/explicit_dependencies.json` (dependent → supplier). Never inferred from distance. |
+
+Declared dependencies are checked before use: if either asset is SIMULATED the basis is
+`SIMULATED`; `CONFIRMED` without an `evidence` reference is reported as `ASSUMED`. The shipped
+file only links simulated sample assets, so it demonstrates the format without claiming real
+relationships. Dependencies whose other asset the caller may not see are left out and counted
+in `omitted_relationships` (without saying which).
+
+```json
+{"dependencies": [
+  {"dependent": "PS-012", "depends_on": "TRF-104", "dependency_type": "POWER_SUPPLY",
+   "basis": "CONFIRMED", "evidence": "Feeder map 2026-03, sheet 4", "note": "Feeds the pumps"}
+]}
+```
+
+### Potential impacts of an incident
+
+Reads the incident's location, finds visible assets within `radius_m` and inside its drawn
+area, important places (hospitals, schools, colleges, public facilities, parks) within
+`place_radius_m`, and assets with a declared dependency on a nearby asset (one hop only; no
+cascading prediction). Every item is a **candidate for assessment**: nothing is reported as
+damaged or disrupted.
+
+### Response examples (illustrative values)
+
+`GET /api/v1/urban-state/overview`
+
+```json
+{"generated_at": "2026-12-17T10:00:00Z", "scope": "CITY",
+ "incidents": {"total": 5, "active": 5, "by_status": {"REPORTED": 4, "VERIFIED": 1}},
+ "planned_work": {"total": 1, "active": 1, "by_status": {"PENDING": 1}},
+ "infrastructure": {"total": 42, "by_category": {"ROAD": 3, "WATER_ASSET": 9, "…": 0},
+   "by_data_source": {"OPENSTREETMAP": 1, "SIMULATED": 38, "OFFICIAL:CMWSSB": 3}, "simulated": 38},
+ "departments": [{"department": {"id": "…", "code": "WATER", "name": "Water Management"},
+   "incidents": {"total": 4, "active": 4}, "planned_work": {"total": 1, "active": 1},
+   "infrastructure_assets": 17,
+   "reliability": {"VERIFIED": 1, "UNVERIFIED": 3, "SIMULATED": 15, "OUTDATED": 1, "UNKNOWN": 1}}],
+ "reliability": {"overall": {"VERIFIED": 2, "UNVERIFIED": 6, "SIMULATED": 38, "OUTDATED": 1, "UNKNOWN": 1},
+   "by_entity_type": {"INFRASTRUCTURE_ASSET": {"…": 0}, "INCIDENT": {"…": 0}, "PLANNED_WORK": {"…": 0}}},
+ "notes": ["Counts include only records you are allowed to see.", "…"]}
+```
+
+`GET /api/v1/urban-state/entities` item:
+
+```json
+{"entity_id": "…", "entity_type": "INCIDENT", "reference": "INC-000014",
+ "name": "Burst main on MG Road", "category": "WATER_PIPELINE_LEAKAGE",
+ "department": {"id": "…", "code": "WATER", "name": "Water Management"},
+ "status": "REPORTED", "is_active": true, "location": {"latitude": 13.0827, "longitude": 80.2707},
+ "data_source": "FIELD_REPORT", "verification_status": "UNVERIFIED",
+ "last_updated": "2026-12-17T09:41:00Z",
+ "reliability": {"status": "UNVERIFIED", "simulated": false,
+   "reasons": ["Field report; not yet verified."], "data_source": "FIELD_REPORT",
+   "source_timestamp": "2026-12-17T09:41:00Z", "verified_at": null},
+ "severity": "HIGH", "source_reliability": null, "planned_start": null, "planned_end": null}
+```
+
+Assets have `"status": null` (the register holds no operational status) and
+`source_reliability` (HIGH/MEDIUM/LOW/UNKNOWN as recorded for the source). Records without GPS
+have `"location": null` and reliability `UNKNOWN`.
+
+`GET /api/v1/dependency-graph/{id}`:
+
+```json
+{"entity_id": "…TRF", "entity_type": "INFRASTRUCTURE_ASSET", "radius_m": 50, "location_available": true,
+ "nodes": [{"entity_id": "…TRF", "reference": "SIM-ELE-TRF-002", "is_center": true, "data_source": "SIMULATED",
+            "reliability": {"status": "SIMULATED", "simulated": true, "…": "…"}, "…": "…"},
+           {"entity_id": "…RD", "reference": "OSM-W123", "is_center": false, "…": "…"}],
+ "edges": [
+   {"source": "…TRF", "target": "…RD", "relationship_type": "SPATIAL_PROXIMITY", "basis": "SPATIAL",
+    "distance_m": 27.6, "dependency_type": null, "evidence": null,
+    "explanation": "About 28 m away (search radius 50 m). Spatial proximity only: not evidence of a physical connection or dependency."},
+   {"source": "…PUMP", "target": "…TRF", "relationship_type": "DEPENDS_ON", "basis": "SIMULATED",
+    "distance_m": null, "dependency_type": "POWER_SUPPLY", "evidence": null,
+    "explanation": "Simulated POWER_SUPPLY dependency between sample assets: not a real relationship. …"}],
+ "summary": {"nodes": 3, "edges": 2, "by_relationship_type": {"DEPENDS_ON": 1, "SPATIAL_PROXIMITY": 1},
+             "by_basis": {"SIMULATED": 1, "SPATIAL": 1}},
+ "omitted_relationships": 0, "notes": ["SPATIAL_PROXIMITY means only that …", "…"]}
+```
+
+`GET /api/v1/incidents/{id}/potential-impacts` (lists abridged):
+
+```json
+{"incident_id": "…", "incident_number": "INC-000014", "incident": {"…": "shared-state record"},
+ "location_available": true, "search": {"asset_radius_m": 200, "place_radius_m": 500},
+ "nearby_infrastructure": [
+   {"incident_id": "…", "entity_id": "…", "entity_type": "INFRASTRUCTURE_ASSET", "reference": "OSM-W123",
+    "name": "Anna Salai", "category": "ROAD",
+    "department": {"id": "…", "code": "ROADS_TRAFFIC", "name": "Roads and Traffic"},
+    "relationship_type": "SPATIAL_PROXIMITY", "relationship_basis": "SPATIAL", "distance_meters": 22.1,
+    "via_entity_id": null, "verification_status": "UNVERIFIED", "data_source": "OPENSTREETMAP",
+    "reliability": {"status": "UNVERIFIED", "simulated": false,
+      "reasons": ["Public map data (OpenStreetMap); not verified on site."], "…": "…"},
+    "explanation": "About 22 m away (search radius 200 m). Spatial proximity only: not evidence of a physical connection or dependency."}],
+ "nearby_important_places": [
+   {"entity_type": "PLACE", "reference": "node/6928752799", "name": "Government General Hospital",
+    "category": "HOSPITAL", "department": null, "relationship_type": "NEAR_IMPORTANT_PLACE",
+    "relationship_basis": "SPATIAL", "distance_meters": 61.0, "data_source": "OPENSTREETMAP",
+    "verification_status": "UNVERIFIED",
+    "explanation": "Hospital about 61 m from the reported location. Proximity only.", "…": "…"}],
+ "confirmed_dependencies": [],
+ "unconfirmed_dependencies": [
+   {"dependent_entity_id": "…", "dependent_reference": "SIM-WTR-AST-005",
+    "depends_on_entity_id": "…", "depends_on_reference": "SIM-ELE-TRF-002",
+    "dependency_type": "POWER_SUPPLY", "basis": "SIMULATED", "evidence": null, "explanation": "…"}],
+ "potentially_affected": ["… all of the above as one list, including",
+   {"entity_type": "INFRASTRUCTURE_ASSET", "reference": "SIM-WTR-AST-005",
+    "relationship_type": "DEPENDS_ON_NEARBY_ASSET", "relationship_basis": "SIMULATED",
+    "distance_meters": null, "via_entity_id": "…TRF",
+    "explanation": "Depends on SIM-ELE-TRF-002, which is near the incident. Simulated POWER_SUPPLY dependency …", "…": "…"}],
+ "summary": {"potentially_affected": 4, "nearby_infrastructure": 2, "nearby_important_places": 1,
+   "dependents": 1, "by_department": {"ELECTRICITY": 1, "NONE": 1, "ROADS_TRAFFIC": 1, "WATER": 1},
+   "by_reliability": {"SIMULATED": 2, "UNVERIFIED": 2}},
+ "omitted_relationships": 0,
+ "attribution": "© OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright)",
+ "notes": ["Potential impacts only. … none has been confirmed as damaged or disrupted. …", "…"]}
+```
+
+For the app: badge `reliability.simulated === true` as "Sample data", show
+`reliability.status` with its `reasons`, and present `potentially_affected` as "may be affected
+— needs assessment", never as confirmed damage.
 
 ## Run the server
 

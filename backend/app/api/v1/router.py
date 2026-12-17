@@ -2,7 +2,15 @@
 
 from fastapi import APIRouter
 
-from app.api.v1.endpoints import auth, gis, health, incidents, planned_works, users
+from app.api.v1.endpoints import (
+    auth,
+    gis,
+    health,
+    incidents,
+    planned_works,
+    urban_state,
+    users,
+)
 
 api_router = APIRouter()
 api_router.include_router(health.router)
@@ -11,3 +19,5 @@ api_router.include_router(users.router)
 api_router.include_router(incidents.router)
 api_router.include_router(planned_works.router)
 api_router.include_router(gis.router)
+api_router.include_router(urban_state.router)
+api_router.include_router(urban_state.graph_router)

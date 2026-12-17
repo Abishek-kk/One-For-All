@@ -61,6 +61,46 @@ class AssetVerificationStatus(StrEnum):
     OUTDATED = "OUTDATED"
 
 
+class ReliabilityStatus(StrEnum):
+    """How far a record in the shared urban state can be relied on (computed, not stored).
+    A category with stated reasons, not a score."""
+
+    # Backed by a recorded verification (who/when).
+    VERIFIED = "VERIFIED"
+    # Real record without verification (field reports, public map data, submissions).
+    UNVERIFIED = "UNVERIFIED"
+    # Synthetic sample data: never real infrastructure.
+    SIMULATED = "SIMULATED"
+    # Not updated or re-verified for longer than the record type allows.
+    OUTDATED = "OUTDATED"
+    # Source, timestamp or location missing.
+    UNKNOWN = "UNKNOWN"
+
+
+class RelationshipType(StrEnum):
+    """Edges of the infrastructure dependency graph and potential-impact links."""
+
+    # Within a search radius. Nearby only: says nothing about a physical connection.
+    SPATIAL_PROXIMITY = "SPATIAL_PROXIMITY"
+    # The asset intersects the affected area drawn on an incident.
+    WITHIN_AFFECTED_AREA = "WITHIN_AFFECTED_AREA"
+    # Declared in the dependency configuration (dependent -> supplier).
+    DEPENDS_ON = "DEPENDS_ON"
+    # Impact only: the asset depends on an asset near the incident.
+    DEPENDS_ON_NEARBY_ASSET = "DEPENDS_ON_NEARBY_ASSET"
+    # Impact only: an important public place near the incident.
+    NEAR_IMPORTANT_PLACE = "NEAR_IMPORTANT_PLACE"
+
+
+class RelationshipBasis(StrEnum):
+    """What a relationship rests on."""
+
+    SPATIAL = "SPATIAL"  # Measured by PostGIS; proximity, not dependency.
+    CONFIRMED = "CONFIRMED"  # Declared with an evidence reference, between real assets.
+    ASSUMED = "ASSUMED"  # Declared without evidence.
+    SIMULATED = "SIMULATED"  # Involves simulated data.
+
+
 class IncidentStatus(StrEnum):
     REPORTED = "REPORTED"
     UNDER_REVIEW = "UNDER_REVIEW"
