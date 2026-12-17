@@ -69,7 +69,9 @@ backend/
 │   │       └── endpoints/
 │   │           ├── health.py    GET /api/v1/health and /api/v1/health/ready
 │   │           ├── auth.py      GET /api/v1/auth/me and /api/v1/auth/permissions
-│   │           └── users.py     GET /api/v1/users/me
+│   │           ├── users.py     GET /api/v1/users/me
+│   │           ├── incidents.py     /api/v1/incidents
+│   │           └── planned_works.py /api/v1/planned-works
 │   ├── auth/
 │   │   ├── firebase.py          Firebase Admin ID token verification (initialised once, lazily)
 │   │   ├── service.py           Verified identity -> PostgreSQL user (and first-sign-in linking)
@@ -93,13 +95,14 @@ backend/
 │   │   ├── geo.py               GeoJSON geometry schemas
 │   │   └── organization.py, asset.py, incident.py, coordination.py, records.py
 │   │                            Create / Update / Response schemas per model
-│   ├── services/system_service.py
+│   ├── services/                system_service.py, incident_service.py,
+│   │                            planned_work_service.py, reports.py (shared helpers)
 │   ├── repositories/
 │   └── utils/geo.py             GeoJSON <-> PostGIS conversion
 ├── alembic/
 │   ├── env.py                   Reads DATABASE_URL from settings
 │   └── versions/                0001 enable PostGIS, 0002 schema, 0003 seed departments/roles,
-│                                0004 users.firebase_uid
+│                                0004 users.firebase_uid, 0005 planned work starts PENDING
 ├── tests/
 │   ├── test_health.py           No database needed
 │   ├── test_database.py         No database needed
@@ -594,6 +597,74 @@ curl -H "Authorization: Bearer $ID_TOKEN" http://127.0.0.1:8000/api/v1/auth/me
 
 Tokens, service account contents and Firebase error messages are never logged or returned;
 rejections are logged by kind only (for example `reason=expired`).
+
+## Incident and planned-work APIs
+
+All endpoints need `Authorization: Bearer <Firebase ID token>`. The reporter or submitter,
+status, number (`INC-000123`, `PW-000123`) and timestamps are set by the server; the request
+cannot set them (unknown fields are rejected).
+
+| Method and path                            | Who                                      |
+| ------------------------------------------ | ---------------------------------------- |
+| `POST /api/v1/incidents`                   | FIELD_WORKER                             |
+| `GET /api/v1/incidents`                    | Everyone, filtered by scope (below)      |
+| `GET /api/v1/incidents/{id}`               | Everyone, if the record is in scope      |
+| `PATCH /api/v1/incidents/{id}/status`      | DEPARTMENT_ADMIN (own department), CENTRAL_ADMIN |
+| `POST /api/v1/planned-works`               | FIELD_WORKER                             |
+| `GET /api/v1/planned-works`                | Everyone, filtered by scope              |
+| `GET /api/v1/planned-works/{id}`           | Everyone, if the record is in scope      |
+| `PATCH /api/v1/planned-works/{id}/status`  | DEPARTMENT_ADMIN (own department), CENTRAL_ADMIN |
+
+Scope: a field worker sees what they submitted; a department admin sees their department's
+records; a central admin sees everything. Out-of-scope IDs get `403`. Nobody can change the
+status of a record they submitted (`403 own_submission`).
+
+Lists take `?status=REPORTED&department_id=<uuid>&limit=50&offset=0` and return
+`{"items": [...], "total": n, "limit": 50, "offset": 0}`, newest first.
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/v1/incidents \
+  -H "Authorization: Bearer $ID_TOKEN" -H "Content-Type: application/json" \
+  -d '{"title": "Burst main on MG Road", "description": "Water on the carriageway.",
+       "incident_type": "water-pipeline-leakage", "department": "Water Management",
+       "severity": "critical", "situation": "escalating",
+       "latitude": 13.0827, "longitude": 80.2707, "location_accuracy_m": 8,
+       "location_description": "MG Road near bus stop"}'
+
+curl -X PATCH http://127.0.0.1:8000/api/v1/incidents/<id>/status \
+  -H "Authorization: Bearer $ID_TOKEN" -H "Content-Type: application/json" \
+  -d '{"status": "VERIFIED", "note": "Confirmed on site."}'
+```
+
+Request rules:
+
+* `latitude` -90..90 and `longitude` -180..180 (EPSG:4326; `0, 0` is rejected). Required for
+  incidents, optional for planned work (both or neither).
+* Department: `department_id`, or `department` as a code (`WATER`) or name (`Water Management`).
+* Enum values in any case; category IDs like `water-pipeline-leakage` become
+  `WATER_PIPELINE_LEAKAGE`.
+* Planned work: `planned_start` and `planned_end` with a time zone, end after start. Instead of
+  `planned_end`, `expected_duration` (`under_1h`, `1_4h`, `4_8h`, `about_1d`, `multi_day`)
+  books 1, 4, 8, 24 or 72 hours.
+* `evidence` (optional, up to 10): `[{"file_url", "file_type", "file_size", "captured_at"}]`.
+  References only; uploading files is a later phase.
+
+Status changes (anything else answers `409 invalid_status_transition`):
+
+```
+Incident:      REPORTED -> UNDER_REVIEW | VERIFIED | REJECTED
+               UNDER_REVIEW -> VERIFIED | REJECTED
+               VERIFIED -> IN_PROGRESS | RESOLVED | REJECTED
+               IN_PROGRESS -> RESOLVED          RESOLVED -> CLOSED | IN_PROGRESS (reopen)
+               REJECTED -> CLOSED | UNDER_REVIEW
+Planned work:  PENDING -> UNDER_REVIEW | APPROVED | REJECTED
+               UNDER_REVIEW -> APPROVED | REJECTED
+               APPROVED -> IN_PROGRESS          IN_PROGRESS -> COMPLETED
+```
+
+Every submission and status change adds an `audit_logs` row: actor, record, action
+(`INCIDENT_SUBMITTED`, `INCIDENT_STATUS_CHANGED`, `PLANNED_WORK_SUBMITTED`,
+`PLANNED_WORK_STATUS_CHANGED`), previous and new status, the optional note, and the time.
 
 ## Run the server
 

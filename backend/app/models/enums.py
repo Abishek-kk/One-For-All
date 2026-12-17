@@ -87,7 +87,7 @@ class IncidentSituation(StrEnum):
 
 
 class PlannedWorkStatus(StrEnum):
-    SUBMITTED = "SUBMITTED"
+    PENDING = "PENDING"
     UNDER_REVIEW = "UNDER_REVIEW"
     MODIFICATION_REQUESTED = "MODIFICATION_REQUESTED"
     APPROVED = "APPROVED"

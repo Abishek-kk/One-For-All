@@ -1,0 +1,88 @@
+"""Incident reports from the field.
+
+Field workers submit and see their own; department admins see and review their department's;
+central admins see and review all. Reporter, status and number come from the server.
+"""
+
+import uuid
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Query, status
+
+from app.api.v1.endpoints.auth import AUTH_RESPONSES
+from app.auth.dependencies import CurrentUser, require_permissions
+from app.core.security import AuthenticatedUser, Permission
+from app.db.session import DbSession
+from app.models.enums import IncidentStatus
+from app.schemas.common import ErrorResponse
+from app.schemas.reports import IncidentOut, IncidentStatusUpdate, IncidentSubmit, Page
+from app.services import incident_service
+
+router = APIRouter(
+    prefix="/incidents",
+    tags=["Incidents"],
+    responses={
+        **AUTH_RESPONSES,
+        status.HTTP_404_NOT_FOUND: {"model": ErrorResponse, "description": "No such incident"},
+    },
+)
+
+Reporter = Annotated[AuthenticatedUser, Depends(require_permissions(Permission.INCIDENT_SUBMIT))]
+Reviewer = Annotated[AuthenticatedUser, Depends(require_permissions(Permission.SUBMISSION_REVIEW))]
+
+
+@router.post(
+    "",
+    status_code=status.HTTP_201_CREATED,
+    summary="Submit an incident (field workers)",
+    responses={
+        status.HTTP_422_UNPROCESSABLE_CONTENT: {
+            "model": ErrorResponse,
+            "description": "Invalid fields, coordinates or department",
+        }
+    },
+)
+def submit_incident(user: Reporter, session: DbSession, body: IncidentSubmit) -> IncidentOut:
+    return IncidentOut.model_validate(incident_service.submit(session, user, body))
+
+
+@router.get("", summary="Incidents visible to the signed-in user, newest first")
+def list_incidents(
+    user: CurrentUser,
+    session: DbSession,
+    status_filter: Annotated[IncidentStatus | None, Query(alias="status")] = None,
+    department_id: uuid.UUID | None = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> Page[IncidentOut]:
+    items, total = incident_service.list_visible(
+        session, user, status=status_filter, department_id=department_id, limit=limit, offset=offset
+    )
+    return Page[IncidentOut](
+        items=[IncidentOut.model_validate(item) for item in items],
+        total=total,
+        limit=limit,
+        offset=offset,
+    )
+
+
+@router.get("/{incident_id}", summary="One incident")
+def get_incident(incident_id: uuid.UUID, user: CurrentUser, session: DbSession) -> IncidentOut:
+    return IncidentOut.model_validate(incident_service.get_visible(session, user, incident_id))
+
+
+@router.patch(
+    "/{incident_id}/status",
+    summary="Change an incident's status (department or central admins)",
+    responses={
+        status.HTTP_409_CONFLICT: {
+            "model": ErrorResponse,
+            "description": "That status change is not allowed from the current status",
+        }
+    },
+)
+def update_incident_status(
+    incident_id: uuid.UUID, user: Reviewer, session: DbSession, body: IncidentStatusUpdate
+) -> IncidentOut:
+    incident = incident_service.change_status(session, user, incident_id, body.status, body.note)
+    return IncidentOut.model_validate(incident)

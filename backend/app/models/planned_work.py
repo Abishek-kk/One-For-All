@@ -78,8 +78,8 @@ class PlannedWork(TimestampMixin, Base):
     notes: Mapped[str | None] = mapped_column(Text)
     status: Mapped[PlannedWorkStatus] = mapped_column(
         enum_column(PlannedWorkStatus, "planned_work_status"),
-        server_default=PlannedWorkStatus.SUBMITTED.value,
-        default=PlannedWorkStatus.SUBMITTED,
+        server_default=PlannedWorkStatus.PENDING.value,
+        default=PlannedWorkStatus.PENDING,
     )
 
     department: Mapped["Department"] = relationship()

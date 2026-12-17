@@ -41,6 +41,20 @@ class NotFoundError(AppError):
     code = "not_found"
 
 
+class ConflictError(AppError):
+    """409: the request is valid but conflicts with the record's current state."""
+
+    status_code = status.HTTP_409_CONFLICT
+    code = "conflict"
+
+
+class UnprocessableError(AppError):
+    """422 raised by services, for input that is well-formed but refers to something unusable."""
+
+    status_code = status.HTTP_422_UNPROCESSABLE_CONTENT
+    code = "unprocessable"
+
+
 class AuthenticationError(AppError):
     """401: no credentials, or credentials that could not be verified."""
 

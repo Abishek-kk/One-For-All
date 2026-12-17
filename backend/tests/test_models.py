@@ -153,7 +153,7 @@ def test_unique_columns(table: str, columns: set[str]) -> None:
     ("table", "column", "default"),
     [
         ("incidents", "status", "REPORTED"),
-        ("planned_works", "status", "SUBMITTED"),
+        ("planned_works", "status", "PENDING"),
         ("verifications", "verification_status", "PENDING"),
         ("action_plans", "status", "PENDING_APPROVAL"),
         ("approvals", "decision", "PENDING"),
