@@ -62,14 +62,16 @@ export default function RootLayout() {
           headerBackButtonDisplayMode: 'minimal',
         }}
       >
-        {/* Redirects to /home or /login depending on the session. */}
-        <Stack.Screen name="index" />
-
+        {/* Signed out, the login screen is the only route left, so the router shows it
+            itself. A <Redirect> from index fires during the guard's own reset on sign-out
+            and is dropped, which left a blank page. */}
         <Stack.Protected guard={!signedIn}>
           <Stack.Screen name="(auth)/login" />
         </Stack.Protected>
 
         <Stack.Protected guard={signedIn}>
+          {/* Redirects a signed-in session to /home. */}
+          <Stack.Screen name="index" />
           <Stack.Screen name="(tabs)" options={{ gestureEnabled: false }} />
           <Stack.Screen
             name="planned-work/new"
