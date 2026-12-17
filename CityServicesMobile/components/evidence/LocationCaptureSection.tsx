@@ -24,6 +24,9 @@ export interface LocationCaptureSectionProps {
   onEnableServices: () => void;
   /** Validation error from the step. */
   error?: string;
+  label?: string;
+  optional?: boolean;
+  helperText?: string;
 }
 
 const errorCopy: Record<LocationError['reason'], { title: string; body: string }> = {
@@ -55,9 +58,12 @@ export function LocationCaptureSection({
   onRefresh,
   onEnableServices,
   error,
+  label = 'Location',
+  optional = false,
+  helperText,
 }: LocationCaptureSectionProps) {
   return (
-    <FormField label="Location" error={error}>
+    <FormField label={label} error={error} optional={optional} helperText={helperText}>
       {status === 'locating' ? (
         <StatusPanel icon={<Crosshair size={theme.sizes.icon.lg} color={theme.colors.primary} />}>
           <AppText variant="bodyStrong">Getting your current location…</AppText>

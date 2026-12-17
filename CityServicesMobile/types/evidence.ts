@@ -26,7 +26,8 @@ export interface CapturedLocation {
 
 export interface ReportEvidence {
   photos: EvidencePhoto[];
-  location: CapturedLocation;
+  /** Required for incidents; optional for planned work reported away from the site. */
+  location: CapturedLocation | null;
 }
 
 /** The association stored for every report: who, what, where and when. */
@@ -35,11 +36,11 @@ export interface EvidenceRecord {
   department: string;
   workerId: string;
   imageUrls: string[];
-  latitude: number;
-  longitude: number;
+  latitude: number | null;
+  longitude: number | null;
   address: string | null;
-  /** ISO 8601 time of the GPS fix used for the report. */
-  capturedAt: string;
+  /** ISO 8601 time of the GPS fix used for the report, or null without a fix. */
+  capturedAt: string | null;
   photos: { url: string; capturedAt: string }[];
 }
 

@@ -1,8 +1,6 @@
-import { StyleSheet, View } from 'react-native';
-
-import { AppText } from '@/components/ui';
+import { Badge } from '@/components/ui';
 import { workStatusAppearance } from '@/constants/workStatus';
-import { theme } from '@/theme';
+import type { Appearance } from '@/constants/statusAppearance';
 import type { WorkStatus } from '@/types/dashboard';
 
 export interface StatusBadgeProps {
@@ -10,39 +8,12 @@ export interface StatusBadgeProps {
 }
 
 export function StatusBadge({ status }: StatusBadgeProps) {
-  const { label, color, subtleColor } = workStatusAppearance[status];
-
-  return (
-    <View
-      style={[styles.badge, { backgroundColor: theme.colors[subtleColor] }]}
-      accessibilityLabel={`Status: ${label}`}
-    >
-      <View style={[styles.dot, { backgroundColor: theme.colors[color] }]} />
-      <AppText variant="caption" color={color} style={styles.label}>
-        {label}
-      </AppText>
-    </View>
-  );
+  return <AppearanceBadge appearance={workStatusAppearance[status]} />;
 }
 
-const DOT_SIZE = 6;
-
-const styles = StyleSheet.create({
-  badge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    gap: theme.spacing.xs + theme.spacing.xxs,
-    paddingHorizontal: theme.spacing.sm,
-    paddingVertical: theme.spacing.xxs,
-    borderRadius: theme.radius.sm,
-  },
-  dot: {
-    width: DOT_SIZE,
-    height: DOT_SIZE,
-    borderRadius: DOT_SIZE / 2,
-  },
-  label: {
-    fontWeight: theme.fontWeights.semibold,
-  },
-});
+/** Badge for any status that has an Appearance mapping in constants. */
+export function AppearanceBadge({ appearance }: { appearance: Appearance }) {
+  return (
+    <Badge label={appearance.label} color={appearance.color} background={appearance.subtleColor} />
+  );
+}

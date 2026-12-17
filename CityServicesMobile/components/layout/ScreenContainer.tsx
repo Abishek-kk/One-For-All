@@ -1,10 +1,11 @@
-import type { ReactNode, Ref } from 'react';
+import type { ReactElement, ReactNode, Ref } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
   StyleSheet,
   View,
+  type RefreshControlProps,
   type ScrollViewInstance,
   type StyleProp,
   type ViewStyle,
@@ -29,6 +30,8 @@ export interface ScreenContainerProps {
   keyboardAvoiding?: boolean;
   /** Ref to the ScrollView when `scrollable` is set, e.g. to scroll to a field. */
   scrollRef?: Ref<ScrollViewInstance>;
+  /** Pull-to-refresh control for scrollable screens. */
+  refreshControl?: ReactElement<RefreshControlProps>;
 }
 
 export function ScreenContainer({
@@ -41,12 +44,14 @@ export function ScreenContainer({
   contentStyle,
   keyboardAvoiding = false,
   scrollRef,
+  refreshControl,
 }: ScreenContainerProps) {
   const innerStyle = [styles.content, padded && styles.padded, contentStyle];
 
   const body = scrollable ? (
     <ScrollView
       ref={scrollRef}
+      refreshControl={refreshControl}
       contentContainerStyle={[styles.scrollContent, innerStyle]}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="interactive"

@@ -1,64 +1,52 @@
+import { zodResolver } from '@hookform/resolvers/zod';
 import { CircleAlert, IdCard, LockKeyhole, LogIn } from 'lucide-react-native';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
 import { Alert, Pressable, StyleSheet, View, type TextInputInstance } from 'react-native';
 
 import { AppButton, AppText, Checkbox } from '@/components/ui';
-import { signIn } from '@/services/authService';
+import { useAuthStore } from '@/store/authStore';
 import { theme } from '@/theme';
-import type { LoginField, LoginFieldErrors, Technician } from '@/types/auth';
-import { hasErrors, validateLoginForm } from '@/utils/validation';
+import { loginSchema, type LoginFormValues } from '@/utils/schemas';
 
 import { LoginInput } from './LoginInput';
 
 export interface LoginFormProps {
-  onSuccess: (technician: Technician) => void;
+  /** Lets the demo account list fill the Employee ID field. `key` changes on every pick. */
+  employeeIdPreset?: { employeeId: string; key: number };
 }
 
-export function LoginForm({ onSuccess }: LoginFormProps) {
-  const [employeeId, setEmployeeId] = useState('');
-  const [password, setPassword] = useState('');
-  const [rememberMe, setRememberMe] = useState(false);
-  const [fieldErrors, setFieldErrors] = useState<LoginFieldErrors>({});
+export function LoginForm({ employeeIdPreset }: LoginFormProps) {
+  const signIn = useAuthStore((state) => state.signIn);
   const [formError, setFormError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-
   const passwordRef = useRef<TextInputInstance>(null);
-  // State updates are async, so a ref blocks a fast double-tap before re-render.
-  const inFlight = useRef(false);
 
-  const clearError = (field: LoginField) => {
+  const {
+    control,
+    handleSubmit,
+    setValue,
+    formState: { isSubmitting },
+  } = useForm<LoginFormValues>({
+    resolver: zodResolver(loginSchema),
+    defaultValues: { employeeId: '', password: '', rememberMe: false },
+  });
+
+  useEffect(() => {
+    if (!employeeIdPreset) return;
+    setValue('employeeId', employeeIdPreset.employeeId, { shouldValidate: true });
+    passwordRef.current?.focus();
+  }, [employeeIdPreset, setValue]);
+
+  const onSubmit = handleSubmit(async (values) => {
     setFormError(null);
-    setFieldErrors((current) => {
-      if (!current[field]) return current;
-      const { [field]: _removed, ...rest } = current;
-      return rest;
-    });
-  };
-
-  const handleSubmit = async () => {
-    if (inFlight.current) return;
-
-    const errors = validateLoginForm(employeeId, password);
-    setFieldErrors(errors);
-    setFormError(null);
-    if (hasErrors(errors)) return;
-
-    inFlight.current = true;
-    setSubmitting(true);
     try {
-      const result = await signIn({ employeeId: employeeId.trim(), password, rememberMe });
-      if (result.ok) {
-        onSuccess(result.technician);
-      } else {
-        setFormError(result.message);
-      }
+      const result = await signIn(values);
+      // On success the protected routes switch over and the dashboard opens.
+      if (!result.ok) setFormError(result.message);
     } catch {
       setFormError('Unable to sign in right now. Check your connection and try again.');
-    } finally {
-      inFlight.current = false;
-      setSubmitting(false);
     }
-  };
+  });
 
   const handleForgotPassword = () => {
     Alert.alert(
@@ -78,58 +66,78 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
         </View>
       ) : null}
 
-      <LoginInput
-        label="Employee ID"
-        icon={IdCard}
-        placeholder="e.g. WM-10482"
-        value={employeeId}
-        onChangeText={(value) => {
-          setEmployeeId(value);
-          clearError('employeeId');
-        }}
-        error={fieldErrors.employeeId}
-        editable={!submitting}
-        autoCapitalize="characters"
-        autoCorrect={false}
-        autoComplete="username"
-        textContentType="username"
-        returnKeyType="next"
-        submitBehavior="submit"
-        onSubmitEditing={() => passwordRef.current?.focus()}
+      <Controller
+        control={control}
+        name="employeeId"
+        render={({ field, fieldState }) => (
+          <LoginInput
+            label="Employee ID"
+            icon={IdCard}
+            placeholder="e.g. WM-10482"
+            value={field.value}
+            onChangeText={(value) => {
+              field.onChange(value);
+              setFormError(null);
+            }}
+            onBlur={field.onBlur}
+            error={fieldState.error?.message}
+            editable={!isSubmitting}
+            autoCapitalize="characters"
+            autoCorrect={false}
+            autoComplete="username"
+            textContentType="username"
+            returnKeyType="next"
+            submitBehavior="submit"
+            onSubmitEditing={() => passwordRef.current?.focus()}
+          />
+        )}
       />
 
-      <LoginInput
-        ref={passwordRef}
-        label="Password"
-        icon={LockKeyhole}
-        placeholder="Enter your password"
-        value={password}
-        onChangeText={(value) => {
-          setPassword(value);
-          clearError('password');
-        }}
-        error={fieldErrors.password}
-        editable={!submitting}
-        secure
-        autoCapitalize="none"
-        autoCorrect={false}
-        autoComplete="current-password"
-        textContentType="password"
-        returnKeyType="go"
-        onSubmitEditing={handleSubmit}
+      <Controller
+        control={control}
+        name="password"
+        render={({ field, fieldState }) => (
+          <LoginInput
+            ref={passwordRef}
+            label="Password"
+            icon={LockKeyhole}
+            placeholder="Enter your password"
+            value={field.value}
+            onChangeText={(value) => {
+              field.onChange(value);
+              setFormError(null);
+            }}
+            onBlur={field.onBlur}
+            error={fieldState.error?.message}
+            editable={!isSubmitting}
+            secure
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="current-password"
+            textContentType="password"
+            returnKeyType="go"
+            onSubmitEditing={() => void onSubmit()}
+          />
+        )}
       />
 
       <View style={styles.optionsRow}>
-        <Checkbox
-          label="Remember me"
-          checked={rememberMe}
-          onChange={setRememberMe}
-          disabled={submitting}
+        <Controller
+          control={control}
+          name="rememberMe"
+          render={({ field }) => (
+            <Checkbox
+              label="Remember me"
+              checked={field.value}
+              onChange={field.onChange}
+              disabled={isSubmitting}
+            />
+          )}
         />
         <Pressable
           accessibilityRole="link"
           onPress={handleForgotPassword}
-          disabled={submitting}
+          disabled={isSubmitting}
           hitSlop={theme.spacing.sm}
           style={styles.link}
         >
@@ -142,12 +150,12 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
       </View>
 
       <AppButton
-        title={submitting ? 'Signing in' : 'Log in'}
+        title={isSubmitting ? 'Signing in' : 'Log in'}
         icon={LogIn}
         size="lg"
         fullWidth
-        loading={submitting}
-        onPress={handleSubmit}
+        loading={isSubmitting}
+        onPress={() => void onSubmit()}
       />
     </View>
   );

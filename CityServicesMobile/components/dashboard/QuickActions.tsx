@@ -1,10 +1,9 @@
 import { ChevronRight, type LucideIcon } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { SectionHeader } from '@/components/common';
 import { AppText } from '@/components/ui';
 import { theme } from '@/theme';
-
-import { SectionHeader } from './SectionHeader';
 
 export interface QuickAction {
   key: string;
@@ -18,15 +17,16 @@ export interface QuickAction {
 }
 
 export interface QuickActionsProps {
+  title: string;
   actions: QuickAction[];
 }
 
 const ICON_TILE = 40;
 
-export function QuickActions({ actions }: QuickActionsProps) {
+export function QuickActions({ title, actions }: QuickActionsProps) {
   return (
     <View style={styles.section}>
-      <SectionHeader title="Quick Access" />
+      <SectionHeader title={title} />
       <View style={styles.grid}>
         {actions.map((action) => (
           <QuickActionTile key={action.key} action={action} />
@@ -90,7 +90,7 @@ const styles = StyleSheet.create({
   tile: {
     flexBasis: '47%',
     flexGrow: 1,
-    minHeight: 112,
+    minHeight: 104,
     justifyContent: 'space-between',
     gap: theme.spacing.md,
     padding: theme.spacing.lg,

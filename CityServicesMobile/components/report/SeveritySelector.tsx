@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { ChoiceChip, FormField } from '@/components/ui';
 import { severityAppearance, severityScale } from '@/constants/incidentOptions';
 import { theme } from '@/theme';
-import type { ReportType, Severity } from '@/types/incident';
+import type { ReportType, Severity } from '@/types/reports';
 
 export interface SeveritySelectorProps {
   /** Planned work shows an operational priority scale; incidents show severity. */

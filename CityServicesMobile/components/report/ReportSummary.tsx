@@ -1,79 +1,81 @@
-import { Fragment } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 
-import { AppCard, AppText, Divider } from '@/components/ui';
-import { findCategoryLabel } from '@/constants/incidentCategories';
+import { AppCard, AppText, Divider, InfoRow } from '@/components/ui';
+import { findCategoryLabel } from '@/constants/categories';
 import {
   durationOptions,
   reportTypeOptions,
+  requirementOptions,
   severityAppearance,
-  severityScale,
+  situationOptions,
 } from '@/constants/incidentOptions';
 import { theme } from '@/theme';
-import type { IncidentReport } from '@/types/incident';
+import type { Submission } from '@/types/reports';
+import { formatDateTime } from '@/utils/date';
 import { formatCoordinates } from '@/utils/location';
 
 export interface ReportSummaryProps {
-  report: IncidentReport;
-  photoUris: string[];
-  location: { latitude: number; longitude: number; address: string | null } | null;
-  workerId?: string;
+  submission: Submission;
 }
 
-/** Read-only overview of a report and its evidence. Used for review and confirmation. */
-export function ReportSummary({ report, photoUris, location, workerId }: ReportSummaryProps) {
-  const duration = durationOptions.find((option) => option.value === report.expectedDuration);
+const labelOf = <V extends string>(options: { value: V; label: string }[], value: V) =>
+  options.find((option) => option.value === value)?.label ?? value;
 
+/** Read-only overview of a submitted report and its evidence association. */
+export function ReportSummary({ submission }: ReportSummaryProps) {
+  const { evidence } = submission;
   const rows: { label: string; value: string }[] = [
-    { label: 'Type', value: reportTypeOptions[report.reportType].label },
-    { label: 'Department', value: report.department },
-    { label: 'Category', value: findCategoryLabel(report.department, report.categoryId) },
-    {
-      label: severityScale[report.reportType].fieldLabel,
-      value: severityAppearance[report.severity].label,
-    },
-    ...(duration ? [{ label: 'Expected Duration', value: duration.label }] : []),
-    ...(location
-      ? [
-          {
-            label: 'Location',
-            value: location.address ?? formatCoordinates(location.latitude, location.longitude),
-          },
-        ]
-      : []),
-    ...(location?.address
-      ? [{ label: 'Coordinates', value: formatCoordinates(location.latitude, location.longitude) }]
-      : []),
-    ...(workerId ? [{ label: 'Worker ID', value: workerId }] : []),
-    { label: 'Photos', value: photoUris.length > 0 ? String(photoUris.length) : 'None' },
+    { label: 'Type', value: reportTypeOptions[submission.type].label },
+    { label: 'Department', value: submission.department },
+    { label: 'Category', value: findCategoryLabel(submission.department, submission.categoryId) },
   ];
+
+  if (submission.type === 'incident') {
+    rows.push(
+      { label: 'Severity', value: severityAppearance[submission.severity].label },
+      { label: 'Situation', value: labelOf(situationOptions, submission.situation) },
+    );
+  } else {
+    rows.push(
+      { label: 'Planned Start', value: formatDateTime(submission.plannedStart) },
+      { label: 'Duration', value: labelOf(durationOptions, submission.expectedDuration) },
+      { label: 'Work Location', value: submission.locationDescription },
+    );
+    if (submission.requirements.length > 0) {
+      rows.push({
+        label: 'Coordination',
+        value: submission.requirements.map((r) => labelOf(requirementOptions, r)).join(', '),
+      });
+    }
+  }
+
+  if (evidence?.latitude != null && evidence.longitude != null) {
+    rows.push({ label: 'GPS', value: formatCoordinates(evidence.latitude, evidence.longitude) });
+    if (evidence.address) rows.push({ label: 'Address', value: evidence.address });
+  }
+  if (evidence) rows.push({ label: 'Worker ID', value: evidence.workerId });
+  rows.push({
+    label: 'Photos',
+    value: submission.photoCount > 0 ? String(submission.photoCount) : 'None',
+  });
 
   return (
     <AppCard padding="none">
       <View style={styles.header}>
-        <AppText variant="bodyStrong">{report.title}</AppText>
+        <AppText variant="bodyStrong">{submission.title}</AppText>
         <AppText variant="label" color="textSecondary" numberOfLines={4}>
-          {report.description}
+          {submission.description}
         </AppText>
       </View>
-
-      {rows.map((row) => (
-        <Fragment key={row.label}>
-          <Divider style={styles.divider} />
-          <View style={styles.row}>
-            <AppText variant="label" color="textMuted">
-              {row.label}
-            </AppText>
-            <AppText variant="label" style={styles.rowValue}>
-              {row.value}
-            </AppText>
-          </View>
-        </Fragment>
-      ))}
-
-      {photoUris.length > 0 ? (
+      <Divider style={styles.divider} />
+      <View style={styles.rows}>
+        {rows.map((row) => (
+          <InfoRow key={row.label} label={row.label} value={row.value} />
+        ))}
+      </View>
+      {evidence && evidence.imageUrls.length > 0 ? (
         <View style={styles.photos}>
-          {photoUris.map((uri, index) => (
+          {evidence.imageUrls.map((uri, index) => (
             <Image
               key={uri}
               source={{ uri }}
@@ -97,16 +99,9 @@ const styles = StyleSheet.create({
   divider: {
     marginHorizontal: theme.spacing.lg,
   },
-  row: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: theme.spacing.lg,
+  rows: {
     paddingHorizontal: theme.spacing.lg,
-    paddingVertical: theme.spacing.md,
-  },
-  rowValue: {
-    flex: 1,
-    textAlign: 'right',
+    paddingVertical: theme.spacing.sm,
   },
   photos: {
     flexDirection: 'row',

@@ -1,4 +1,12 @@
 export { AppLogo, type AppLogoProps } from './AppLogo';
-export { ComingSoon, type ComingSoonProps } from './ComingSoon';
+export { Avatar, type AvatarProps } from './Avatar';
+export { DepartmentTag, type DepartmentTagProps } from './DepartmentTag';
+export { EmptyState, type EmptyStateProps } from './EmptyState';
 export { LoadingIndicator, type LoadingIndicatorProps } from './LoadingIndicator';
-export { StatusBadge, type StatusBadgeProps } from './StatusBadge';
+export { PhotoThumbnails, type PhotoThumbnailsProps } from './PhotoThumbnails';
+export { QueryView, type QueryViewProps } from './QueryView';
+export { SampleDataNotice, type SampleDataNoticeProps } from './SampleDataNotice';
+export { Section, type SectionProps } from './Section';
+export { SectionHeader, type SectionHeaderProps } from './SectionHeader';
+export { SiteLocationCard, type SiteLocationCardProps } from './SiteLocationCard';
+export { AppearanceBadge, StatusBadge, type StatusBadgeProps } from './StatusBadge';

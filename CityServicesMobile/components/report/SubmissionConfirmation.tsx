@@ -1,25 +1,24 @@
-import { CircleCheckBig, House, Plus } from 'lucide-react-native';
+import { CircleCheckBig, History, House } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
 import { AppButton, AppText } from '@/components/ui';
 import { theme } from '@/theme';
-import type { IncidentSubmission } from '@/types/incident';
+import type { Submission } from '@/types/reports';
 
 import { ReportSummary } from './ReportSummary';
 
 export interface SubmissionConfirmationProps {
-  submission: IncidentSubmission;
-  onNewReport: () => void;
+  submission: Submission;
   onDone: () => void;
+  onViewHistory: () => void;
 }
 
 export function SubmissionConfirmation({
   submission,
-  onNewReport,
   onDone,
+  onViewHistory,
 }: SubmissionConfirmationProps) {
-  const { reportId, report, evidence } = submission;
-
+  const isIncident = submission.type === 'incident';
   return (
     <View style={styles.container}>
       <View style={styles.hero} accessibilityRole="alert">
@@ -31,10 +30,12 @@ export function SubmissionConfirmation({
           />
         </View>
         <AppText variant="title" align="center" accessibilityRole="header">
-          Report submitted
+          {isIncident ? 'Incident reported' : 'Planned work submitted'}
         </AppText>
         <AppText variant="body" color="textSecondary" align="center">
-          Keep this reference number for any follow-up.
+          {isIncident
+            ? 'Urban ATC will assess the impact and coordinate a response.'
+            : 'Urban ATC will check it against other planned work before approval.'}
         </AppText>
       </View>
 
@@ -43,24 +44,25 @@ export function SubmissionConfirmation({
           Report ID
         </AppText>
         <AppText variant="title" color="primary" selectable style={styles.referenceId}>
-          {reportId}
+          {submission.id}
         </AppText>
       </View>
 
-      <ReportSummary
-        report={report}
-        photoUris={evidence.imageUrls}
-        location={evidence}
-        workerId={evidence.workerId}
-      />
+      <ReportSummary submission={submission} />
 
       <AppText variant="caption" color="textMuted" align="center">
-        Preview build: this report and its photos were not sent to a server.
+        Demo build: the report and photos are stored on this device only.
       </AppText>
 
       <View style={styles.actions}>
-        <AppButton title="Submit another report" icon={Plus} fullWidth onPress={onNewReport} />
-        <AppButton title="Back to Home" icon={House} variant="outline" fullWidth onPress={onDone} />
+        <AppButton title="Done" icon={House} fullWidth onPress={onDone} />
+        <AppButton
+          title="View History"
+          icon={History}
+          variant="outline"
+          fullWidth
+          onPress={onViewHistory}
+        />
       </View>
     </View>
   );

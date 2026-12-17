@@ -1,12 +1,12 @@
 import { StyleSheet, View } from 'react-native';
 
 import { AppText, ChoiceChip, FormField } from '@/components/ui';
-import { incidentCategories } from '@/constants/incidentCategories';
 import { theme } from '@/theme';
-import type { Department } from '@/types/department';
+import type { ReportCategory } from '@/types/reports';
 
 export interface CategorySelectorProps {
-  department: Department | null;
+  /** Options for the chosen department, or null until one is chosen. */
+  options: ReportCategory[] | null;
   value: string | null;
   onChange: (categoryId: string) => void;
   error?: string;
@@ -14,7 +14,7 @@ export interface CategorySelectorProps {
 }
 
 export function CategorySelector({
-  department,
+  options,
   value,
   onChange,
   error,
@@ -22,9 +22,9 @@ export function CategorySelector({
 }: CategorySelectorProps) {
   return (
     <FormField label="Category" error={error}>
-      {department ? (
+      {options ? (
         <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel="Category">
-          {incidentCategories[department].map((category) => (
+          {options.map((category) => (
             <ChoiceChip
               key={category.id}
               label={category.label}

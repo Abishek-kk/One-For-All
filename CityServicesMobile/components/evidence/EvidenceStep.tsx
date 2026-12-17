@@ -12,16 +12,25 @@ export interface EvidenceStepProps {
   photoCapture: ReturnType<typeof usePhotoCapture>;
   currentLocation: ReturnType<typeof useCurrentLocation>;
   photosRequired: boolean;
+  locationRequired: boolean;
+  locationLabel?: string;
+  locationHelperText?: string;
   errors: EvidenceFieldErrors;
   onOpenPhoto: (photo: EvidencePhoto) => void;
   onFieldLayout: (fields: EvidenceField[], y: number) => void;
 }
 
-/** Step 2: photo evidence and GPS location. Rendered as a fragment, like the details step. */
+/**
+ * Photo evidence and GPS location sections. Rendered as a fragment so each section's
+ * layout y is relative to the scroll content (used to scroll to errors).
+ */
 export function EvidenceStep({
   photoCapture,
   currentLocation,
   photosRequired,
+  locationRequired,
+  locationLabel,
+  locationHelperText,
   errors,
   onOpenPhoto,
   onFieldLayout,
@@ -55,6 +64,9 @@ export function EvidenceStep({
           onRefresh={() => void currentLocation.refresh()}
           onEnableServices={() => void currentLocation.enableServices()}
           error={errors.location}
+          label={locationLabel}
+          optional={!locationRequired}
+          helperText={locationHelperText}
         />
       </View>
     </>
