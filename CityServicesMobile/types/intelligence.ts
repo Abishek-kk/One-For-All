@@ -14,7 +14,13 @@ export type AnalysisState = 'COMPLETED' | 'PENDING' | 'FAILED' | 'NOT_ANALYSED' 
 export type AnalysisStatus = 'COMPLETED' | 'COMPLETED_WITHOUT_AI';
 export type ReviewStatus = 'PENDING_REVIEW' | 'ACCEPTED' | 'CORRECTED' | 'REJECTED';
 export type AiStatus =
-  'SUCCEEDED' | 'REUSED' | 'NOT_CONFIGURED' | 'UNAVAILABLE' | 'INVALID_RESPONSE';
+  | 'SUCCEEDED'
+  | 'REUSED'
+  | 'NOT_CONFIGURED'
+  | 'UNAVAILABLE'
+  | 'INVALID_RESPONSE'
+  /** Prototype simulation on the device (demo mode); no Gemini call. */
+  | 'SIMULATED';
 export type ResultSource = 'RULE' | 'AI';
 
 export interface ServerIncident {
@@ -179,6 +185,8 @@ export interface IncidentAnalysisView {
   last_event_at: string | null;
   can_request_analysis: boolean;
   poll_after_seconds: number | null;
+  /** Prototype simulation computed on the device, not a server result. */
+  simulated?: boolean;
 }
 
 /** GET /intelligence/analyses/recent */
@@ -199,4 +207,5 @@ export interface RecentAnalysisItem {
   /** Primary department first, then those with a confirmed, possible or unverified impact. */
   affected_departments: string[];
   updated_at: string;
+  simulated?: boolean;
 }

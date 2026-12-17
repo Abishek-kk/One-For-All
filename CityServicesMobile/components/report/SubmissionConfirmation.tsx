@@ -5,6 +5,7 @@ import { AiImpactSummary } from '@/components/intelligence';
 import { AppButton, AppText } from '@/components/ui';
 import { theme } from '@/theme';
 import type { Submission } from '@/types/reports';
+import { analysisIncidentId } from '@/utils/intelligence';
 
 import { ReportSummary } from './ReportSummary';
 
@@ -21,6 +22,7 @@ export function SubmissionConfirmation({
 }: SubmissionConfirmationProps) {
   const isIncident = submission.type === 'incident';
   const serverIncidentId = isIncident ? submission.serverIncidentId : null;
+  const incidentId = analysisIncidentId(submission);
   return (
     <View style={styles.container}>
       <View style={styles.hero} accessibilityRole="alert">
@@ -54,7 +56,7 @@ export function SubmissionConfirmation({
 
       <ReportSummary submission={submission} />
 
-      {serverIncidentId ? <AiImpactSummary incidentId={serverIncidentId} /> : null}
+      {incidentId ? <AiImpactSummary incidentId={incidentId} /> : null}
 
       <AppText variant="caption" color="textMuted" align="center">
         {serverIncidentId

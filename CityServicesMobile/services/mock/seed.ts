@@ -1052,6 +1052,84 @@ export function createSeed(now: Date = new Date()): SeedData {
     photoCount: 0,
   }));
 
+  // Sample incident reports, one per department. Their AI analysis is a labelled prototype
+  // simulation computed on the device (services/mock/simulatedIntelligence.ts).
+  const incidentSamples = [
+    {
+      categoryId: 'water-pipeline-leakage',
+      title: 'Water main burst near bus stand',
+      description:
+        'Water is gushing from a burst main and flooding the road next to a transformer. Traffic is slowing down.',
+      severity: 'high',
+      situation: 'escalating',
+      hoursAgo: 2,
+      address: 'Near Central bus stand, Park Town',
+    },
+    {
+      categoryId: 'roads-damage',
+      title: 'Road surface collapse on service lane',
+      description:
+        'Part of the road has collapsed after overnight rain. A crack runs across both lanes and vehicles are swerving.',
+      severity: 'high',
+      situation: 'ongoing',
+      hoursAgo: 5,
+      address: 'Service lane, Anna Salai',
+    },
+    {
+      categoryId: 'power-outage',
+      title: 'Power outage in Sector 4 after transformer trip',
+      description:
+        'Power outage across Sector 4 after a transformer tripped. Traffic signals at the main junction are dark.',
+      severity: 'critical',
+      situation: 'ongoing',
+      hoursAgo: 8,
+      address: 'Sector 4 main junction',
+    },
+    {
+      categoryId: 'waste-garbage-overflow',
+      title: 'Garbage overflow blocking drain at market',
+      description:
+        'Bins are overflowing near the market and waste is clogging the storm drain. Rain is expected tonight.',
+      severity: 'medium',
+      situation: 'ongoing',
+      hoursAgo: 12,
+      address: 'Flower market, George Town',
+    },
+  ] as const;
+  submissions.unshift(
+    ...incidentSamples.map((sample, index): Submission => {
+      const tech = sampleTechnicians[index];
+      const id = `INC-${String(4101 + index)}`;
+      return {
+        type: 'incident',
+        id,
+        serverIncidentId: null,
+        technicianId: tech.employeeId,
+        department: tech.department,
+        categoryId: sample.categoryId,
+        title: sample.title,
+        description: sample.description,
+        submittedAt: iso(-sample.hoursAgo),
+        status: 'submitted',
+        statusNote: null,
+        severity: sample.severity,
+        situation: sample.situation,
+        photoCount: 0,
+        evidence: {
+          reportId: id,
+          department: tech.department,
+          workerId: tech.employeeId,
+          imageUrls: [],
+          latitude: 13.07895 + index * 0.004,
+          longitude: 80.281947 - index * 0.003,
+          address: sample.address,
+          capturedAt: iso(-sample.hoursAgo),
+          photos: [],
+        },
+      };
+    }),
+  );
+
   // ---------------------------------------------------- Notifications
   const notifications: AppNotification[] = [];
   const history: HistoryEvent[] = [];

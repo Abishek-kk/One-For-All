@@ -10,16 +10,17 @@ import { submissionStatusAppearance } from '@/constants/statusAppearance';
 import { theme } from '@/theme';
 import type { Submission } from '@/types/reports';
 import { formatDateTime } from '@/utils/date';
+import { analysisIncidentId } from '@/utils/intelligence';
 
 export interface SubmissionCardProps {
   submission: Submission;
 }
 
 function SubmissionCardComponent({ submission }: SubmissionCardProps) {
-  // Incidents stored on the Urban ATC server open their details and AI analysis.
-  const serverIncidentId = submission.type === 'incident' ? submission.serverIncidentId : null;
-  const onPress = serverIncidentId
-    ? () => router.push({ pathname: '/incidents/[id]', params: { id: serverIncidentId } })
+  // Incidents open their details and AI analysis (simulated in demo mode).
+  const incidentId = analysisIncidentId(submission);
+  const onPress = incidentId
+    ? () => router.push({ pathname: '/incidents/[id]', params: { id: incidentId } })
     : undefined;
   const content = (
     <>

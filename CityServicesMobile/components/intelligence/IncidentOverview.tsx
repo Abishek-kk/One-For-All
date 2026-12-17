@@ -30,7 +30,7 @@ export function IncidentOverview({ incident }: { incident: ServerIncident }) {
       <InfoRow label="Reported" value={formatDateTime(incident.reported_at)} />
       <InfoRow
         label="Location"
-        value={`${incident.location_description ?? 'No address recorded'}\nGPS ${incident.latitude.toFixed(5)}, ${incident.longitude.toFixed(5)}`}
+        value={`${incident.location_description ?? 'No address recorded'}\n${incident.latitude === 0 && incident.longitude === 0 ? 'No GPS location' : `GPS ${incident.latitude.toFixed(5)}, ${incident.longitude.toFixed(5)}`}`}
         stacked
       />
       <Divider />

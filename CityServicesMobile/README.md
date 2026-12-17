@@ -5,9 +5,9 @@ Waste Management. Built with Expo (SDK 58), TypeScript, Expo Router, React Hook 
 Zustand and TanStack Query.
 
 > **Demo data, with an optional server connection.** By default all data comes from a local
-> mock service and is labelled as sample data. AI analysis is never mocked: without the Urban
-> ATC server it is shown as unavailable. Connect the server (below) for real sign-in, incident
-> reports and AI analysis.
+> mock service and is labelled as sample data. Without the Urban ATC server, AI analysis is a
+> prototype simulation computed on the phone and marked "PROTOTYPE SIMULATION" wherever it is
+> shown (see below). Connect the server for real sign-in, incident reports and Gemini analysis.
 
 ## Getting started
 
@@ -51,8 +51,8 @@ app/                     Expo Router routes
   task-details/[id]/     Task details and the progress / obstacle / assistance / completion form
   verification/          Verification requests and response form
   action-plans/          Coordinated action plans (view and acknowledge only)
-  incidents/[id].tsx     Incident details with its AI Impact Analysis (server incidents)
-  analysis/[id].tsx      Full Urban ATC AI analysis of an incident (server data only)
+  incidents/[id].tsx     Incident details with its AI Impact Analysis
+  analysis/[id].tsx      Full Urban ATC AI analysis of an incident (server or simulation)
   notification-details/  Notification detail
   history/               Work history and submitted reports
 components/              UI primitives (ui/), shared pieces (common/) and per-module components
@@ -60,12 +60,29 @@ constants/               Design tokens, categories, departments, option lists, t
 hooks/                   queries.ts (TanStack Query hooks) and form, photo and location hooks
 services/
   api.ts                 UrbanAtcApi interface; mock, or mock + server when configured
-  mock/                  Mock implementation, sample seed data and local persistence
+  mock/                  Mock implementation, sample seed data, local persistence and the
+                         prototype AI simulation (simulatedIntelligence.ts)
   server/                Urban ATC server: config, Firebase REST sign-in, authenticated client
 store/                   authStore (session) and appStore (language, notification settings)
 types/                   Domain types
 utils/                   Zod schemas, validation, date and link helpers
 ```
+
+## Prototype AI simulation (no server)
+
+Without the server, `services/mock/simulatedIntelligence.ts` produces the AI analysis on the
+phone so the screens can be demonstrated. It applies Urban ATC's rules (category to department,
+the cascade rules, risk points and thresholds) to the report's text, severity and situation. The
+"AI understanding" is a template built from the category and title: it is not Gemini output, and
+no infrastructure data is read. Nearby assets are simulated, so every impact is UNVERIFIED or
+UNKNOWN and confidence is LOW (INSUFFICIENT_DATA without GPS). A new report is "analysing" for
+about 6 seconds, then the result appears. Every screen that shows it carries a
+"PROTOTYPE SIMULATION" notice.
+
+Where to see it: Home → "Urban ATC AI Intelligence" (four sample incidents, one per department),
+the confirmation after reporting an incident, and Report or History → an incident →
+**View Full AI Analysis**. Simulated results are not scoped by technician: every sample account
+sees all of them.
 
 ## Connecting the Urban ATC server (AI analysis)
 

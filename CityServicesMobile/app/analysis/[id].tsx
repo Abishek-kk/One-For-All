@@ -12,6 +12,7 @@ import {
   MissingInformation,
   RecommendedActions,
   RiskAssessmentCard,
+  SimulatedNotice,
 } from '@/components/intelligence';
 import { ScreenContainer } from '@/components/layout';
 import { AppButton, AppText, Badge } from '@/components/ui';
@@ -84,6 +85,8 @@ function AnalysisDetail({ incidentId, view }: { incidentId: string; view: Incide
           </AppText>
         ) : null}
       </View>
+
+      {view.simulated ? <SimulatedNotice /> : null}
 
       <AnalysisStateNotice
         view={view}

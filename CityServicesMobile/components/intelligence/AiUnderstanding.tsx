@@ -20,7 +20,7 @@ function Field({
   children,
 }: {
   label: string;
-  source?: 'AI' | 'RULE';
+  source?: 'AI' | 'RULE' | 'SIMULATED';
   children: ReactNode;
 }) {
   return (
@@ -41,6 +41,7 @@ function Field({
 export function AiUnderstanding({ analysis }: { analysis: IncidentAnalysis }) {
   const ai = analysis.ai_interpretation;
   const result = ai.result;
+  const aiSource = ai.status === 'SIMULATED' ? 'SIMULATED' : 'AI';
   const extracted = [
     ...(result?.keywords.length ? [`Keywords: ${result.keywords.join(', ')}`] : []),
     ...(result?.mentioned_affected_services.length
@@ -58,7 +59,7 @@ export function AiUnderstanding({ analysis }: { analysis: IncidentAnalysis }) {
         </AppText>
       </View>
 
-      <Field label="What happened?" source={result ? 'AI' : undefined}>
+      <Field label="What happened?" source={result ? aiSource : undefined}>
         <AppText variant="body">
           {result?.detected_problem || 'No AI interpretation is available for this analysis.'}
         </AppText>
@@ -66,7 +67,7 @@ export function AiUnderstanding({ analysis }: { analysis: IncidentAnalysis }) {
 
       <Field
         label="Detected incident category"
-        source={analysis.category_source === 'AI' ? 'AI' : 'RULE'}
+        source={analysis.category_source === 'AI' ? aiSource : 'RULE'}
       >
         <AppText variant="bodyStrong">
           {analysis.detected_category === 'UNKNOWN'
@@ -85,7 +86,7 @@ export function AiUnderstanding({ analysis }: { analysis: IncidentAnalysis }) {
         <AppText variant="bodyStrong">{departmentLabel(analysis.primary_department)}</AppText>
       </Field>
 
-      <Field label="Possible consequences" source={result ? 'AI' : undefined}>
+      <Field label="Possible consequences" source={result ? aiSource : undefined}>
         {result?.potential_consequences.length ? (
           <BulletList items={result.potential_consequences} variant="body" color="textPrimary" />
         ) : (
@@ -98,7 +99,7 @@ export function AiUnderstanding({ analysis }: { analysis: IncidentAnalysis }) {
       <Field label="Important extracted information">
         {extracted.length ? (
           <View style={styles.subList}>
-            <SourceBadge source="AI" />
+            <SourceBadge source={aiSource} />
             <BulletList items={extracted} />
           </View>
         ) : null}

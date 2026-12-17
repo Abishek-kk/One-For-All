@@ -109,7 +109,8 @@ export const reviewAppearance: Record<ReviewStatus, Appearance> = {
   REJECTED: { label: 'Rejected by admin', color: 'error', subtleColor: 'errorSubtle' },
 };
 
-export const sourceAppearance: Record<ResultSource, Appearance> = {
+export const sourceAppearance: Record<ResultSource | 'SIMULATED', Appearance> = {
+  SIMULATED: { label: 'Simulated', color: 'warning', subtleColor: 'warningSubtle' },
   AI: { label: 'AI-generated', color: 'secondary', subtleColor: 'secondarySubtle' },
   RULE: { label: 'Rule-based', color: 'textSecondary', subtleColor: 'surfaceMuted' },
 };
@@ -120,6 +121,8 @@ export const aiStatusText: Record<AiStatus, string> = {
   REUSED: 'Gemini interpretation reused from an earlier analysis of the same report.',
   NOT_CONFIGURED: 'Gemini is not configured on the server, so only the rule-based analysis ran.',
   UNAVAILABLE: 'Gemini could not be reached, so only the rule-based analysis ran.',
+  SIMULATED:
+    'PROTOTYPE SIMULATION: computed on this phone from the report, no Gemini call and no server.',
   INVALID_RESPONSE:
     "Gemini's answer failed validation and was discarded; rule-based analysis only.",
 };

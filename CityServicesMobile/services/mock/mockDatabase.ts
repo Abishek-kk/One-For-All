@@ -5,7 +5,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { createSeed, type SeedData } from './seed';
 
 /** Bump when the seed shape changes so stale demo data is replaced. */
-const SEED_VERSION = 1;
+const SEED_VERSION = 2;
 
 interface MockDatabaseState extends SeedData {
   seedVersion: number;

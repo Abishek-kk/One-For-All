@@ -13,4 +13,5 @@ export {
 export { MissingInformation } from './MissingInformation';
 export { RecommendedActions, type RecommendedActionsProps } from './RecommendedActions';
 export { RiskAssessmentCard } from './RiskAssessmentCard';
+export { SimulatedNotice } from './SimulatedNotice';
 export { SourceBadge } from './SourceBadge';

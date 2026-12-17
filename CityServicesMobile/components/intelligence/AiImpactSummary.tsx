@@ -20,6 +20,7 @@ import { DepartmentImpacts } from './DepartmentImpacts';
 import { ImpactFlow } from './ImpactFlow';
 import { IntelligenceUnavailable } from './IntelligenceUnavailable';
 import { RecommendedActions } from './RecommendedActions';
+import { SimulatedNotice } from './SimulatedNotice';
 import { SourceBadge } from './SourceBadge';
 
 const SUMMARY_IMPACTS = 3;
@@ -54,6 +55,7 @@ export function AiImpactSummary({ incidentId }: { incidentId: string }) {
         <IntelligenceUnavailable error={query.error} onRetry={() => void query.refetch()} />
       ) : (
         <AppCard style={styles.card}>
+          {query.data.simulated ? <SimulatedNotice /> : null}
           <View style={styles.badges}>
             <AppearanceBadge appearance={analysisStateAppearance[query.data.state]} />
             {query.data.analysis ? (
@@ -72,7 +74,13 @@ export function AiImpactSummary({ incidentId }: { incidentId: string }) {
                 <View style={styles.labelRow}>
                   <Label>AI incident understanding</Label>
                   <SourceBadge
-                    source={query.data.analysis.ai_interpretation.result ? 'AI' : 'RULE'}
+                    source={
+                      query.data.analysis.ai_interpretation.status === 'SIMULATED'
+                        ? 'SIMULATED'
+                        : query.data.analysis.ai_interpretation.result
+                          ? 'AI'
+                          : 'RULE'
+                    }
                   />
                 </View>
                 <AppText variant="body">

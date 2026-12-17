@@ -16,6 +16,7 @@ import type { Technician } from '@/types/technician';
 import type { VerificationRequest, VerificationStatus } from '@/types/verification';
 
 import { useMockDatabase, whenDatabaseReady } from './mockDatabase';
+import { simulatedRecentItem, simulatedView } from './simulatedIntelligence';
 import { sampleTechnicians } from './seed';
 
 const BASE_LATENCY_MS = 300;
@@ -199,11 +200,13 @@ export async function keepServerIncident(
   );
 }
 
-const serverOnly = () =>
-  new ApiError(
-    'not_configured',
-    'AI analysis runs on the Urban ATC server, and this demo build is not connected to it.',
-  );
+function findIncident(incidentId: string): IncidentSubmission {
+  const report = db().submissions.find((s) => s.id === incidentId);
+  if (!report || report.type !== 'incident') {
+    throw new ApiError('not_found', 'This incident was not found on this device.');
+  }
+  return report;
+}
 
 function saveSubmission(submission: Submission) {
   useMockDatabase.setState((state) => ({ submissions: [submission, ...state.submissions] }));
@@ -469,15 +472,26 @@ export const mockApi: UrbanAtcApi = {
   },
 
   // AI analysis only ever comes from the Urban ATC server; the demo never invents one.
+  // Demo mode: a clearly labelled PROTOTYPE SIMULATION computed on the device
+  // (services/mock/simulatedIntelligence.ts). Real analysis needs the Urban ATC server.
   intelligence: {
-    async getIncidentAnalysis() {
-      throw serverOnly();
+    async getIncidentAnalysis(incidentId) {
+      await ready();
+      return simulatedView(findIncident(incidentId));
     },
-    async requestAnalysis() {
-      throw serverOnly();
+    async requestAnalysis(incidentId) {
+      await ready();
+      const analysis = simulatedView(findIncident(incidentId), Date.now() + 60_000).analysis;
+      if (!analysis) throw new ApiError('invalid_state', 'The simulation could not run.');
+      return analysis;
     },
-    async listRecent() {
-      throw serverOnly();
+    async listRecent(limit) {
+      await ready();
+      return db()
+        .submissions.filter((s): s is IncidentSubmission => s.type === 'incident')
+        .sort(byDateDesc((s) => s.submittedAt))
+        .slice(0, limit)
+        .map((report) => simulatedRecentItem(report));
     },
   },
 

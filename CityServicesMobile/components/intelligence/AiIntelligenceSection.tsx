@@ -17,6 +17,7 @@ import type { RecentAnalysisItem } from '@/types/intelligence';
 import { formatRelativeTime } from '@/utils/date';
 
 import { IntelligenceUnavailable } from './IntelligenceUnavailable';
+import { SimulatedNotice } from './SimulatedNotice';
 
 export interface AiIntelligenceSectionProps {
   query: UseQueryResult<RecentAnalysisItem[]>;
@@ -25,7 +26,11 @@ export interface AiIntelligenceSectionProps {
 function statusText(item: RecentAnalysisItem): string {
   if (item.state === 'PENDING') return 'Analysing now';
   const parts = [
-    item.analysis_status === 'COMPLETED_WITHOUT_AI' ? 'Rule-based only' : 'AI + rules',
+    item.simulated
+      ? 'Simulated'
+      : item.analysis_status === 'COMPLETED_WITHOUT_AI'
+        ? 'Rule-based only'
+        : 'AI + rules',
   ];
   if (item.review_status) parts.push(reviewAppearance[item.review_status].label);
   return parts.join(' · ');
@@ -88,6 +93,7 @@ export function AiIntelligenceSection({ query }: AiIntelligenceSectionProps) {
         </AppCard>
       ) : (
         <View style={styles.list}>
+          {query.data.some((item) => item.simulated) ? <SimulatedNotice /> : null}
           {query.data.map((item) => (
             <AnalysisRow key={item.incident_id} item={item} />
           ))}
