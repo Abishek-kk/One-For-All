@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { StyleSheet, View } from 'react-native';
 
-import { EmptyState, QueryView } from '@/components/common';
+import { EmptyState, QueryView, SampleDataNotice } from '@/components/common';
 import { PhotoCaptureSection, PhotoPreviewModal } from '@/components/evidence';
 import { ScreenContainer } from '@/components/layout';
 import { AppButton, AppText, ChoiceChip, FormField, TextField } from '@/components/ui';
@@ -18,6 +18,7 @@ import {
 import { useAddTaskUpdate, useTask } from '@/hooks/queries';
 import { useDiscardGuard } from '@/hooks/useDiscardGuard';
 import { usePhotoCapture } from '@/hooks/usePhotoCapture';
+import { isServerConfigured } from '@/services/server/config';
 import { theme } from '@/theme';
 import type { EvidencePhoto } from '@/types/evidence';
 import type { Task } from '@/types/tasks';
@@ -243,6 +244,10 @@ function TaskUpdateForm({ task, mode }: { task: Task; mode: TaskUpdateMode }) {
             />
           )}
         />
+
+        {isServerConfigured ? (
+          <SampleDataNotice message="Photos stay on this device for now." />
+        ) : null}
 
         <PhotoCaptureSection
           photos={photoCapture.photos}
