@@ -1,6 +1,6 @@
 # Starts the Urban ATC prototype: local database, backend (reachable from phones on the LAN),
 # admin website (http://localhost:5173) and the Expo dev server for the mobile app.
-# Demo accounts (password UrbanATC@2026) are created or reset on each start.
+# Missing demo accounts (password UrbanATC@2026) are created on each start; existing ones are kept.
 $root = $PSScriptRoot
 & "$root\start-db.ps1"
 $env:OPENBLAS_NUM_THREADS = '1'

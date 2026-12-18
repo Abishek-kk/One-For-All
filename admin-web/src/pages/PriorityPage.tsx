@@ -5,7 +5,6 @@ import { Link } from 'react-router-dom';
 import type { EscalationOut, PriorityEntry, PriorityFactor, PriorityFactorKey } from '@/api/aiTypes';
 import { serverApi } from '@/api/endpoints';
 import type { PriorityLevel } from '@/api/types';
-import { useSession } from '@/auth/useAuth';
 import { DepartmentLabel, Reference } from '@/components/dashboard/RecordCells';
 import { FactorBars } from '@/components/ai/AiBlocks';
 import { AcknowledgeDialog, ClearOverrideDialog, OverrideDialog } from '@/components/priority/PriorityDialogs';
@@ -15,9 +14,10 @@ import { Button } from '@/components/ui/Button';
 import { Bullets, Notice, PageHeader, Pagination } from '@/components/ui/Page';
 import { Panel } from '@/components/ui/Panel';
 import { EmptyState, ErrorState, SkeletonRows, Spinner } from '@/components/ui/States';
+import { PersonName } from '@/components/ui/PersonName';
 import { useEmergencies, useLatestRun, useServerAction } from '@/data/live';
 import { formatDateTime, formatNumber, formatRelative, humanize } from '@/lib/format';
-import { actorLabel, CONFIDENCE_LABEL, CONFIDENCE_TONE } from '@/lib/labels';
+import { CONFIDENCE_LABEL, CONFIDENCE_TONE } from '@/lib/labels';
 import { SEVERITY_LABEL, SEVERITY_TONE } from '@/lib/status';
 
 const PAGE_SIZE = 25;
@@ -177,7 +177,6 @@ function Comparison({ entries, onClear }: { entries: PriorityEntry[]; onClear: (
 }
 
 export function PriorityPage() {
-  const { user } = useSession();
   const [level, setLevel] = useState<PriorityLevel | ''>('');
   const [needsAssessment, setNeedsAssessment] = useState(false);
   const [offset, setOffset] = useState(0);
@@ -203,7 +202,7 @@ export function PriorityPage() {
         title="AI priority management"
         description={
           data
-            ? `Latest ranking by the central agent ${formatRelative(data.generated_at)} (${formatDateTime(data.generated_at)}) · ${formatNumber(data.incident_count)} open incidents · requested by ${actorLabel(data.requested_by, user.id)}`
+            ? <>Latest ranking by the central agent {formatRelative(data.generated_at)} ({formatDateTime(data.generated_at)}) · {formatNumber(data.incident_count)} open incidents · requested by <PersonName id={data.requested_by} /></>
             : 'The central agent ranks every open incident in your scope together.'
         }
         actions={
@@ -341,7 +340,7 @@ export function PriorityPage() {
                                 ) : null}
                                 {entry.override ? (
                                   <p className="mt-3 text-xs text-slate-700">
-                                    Override by {actorLabel(entry.override.overridden_by, user.id)} ({humanize(entry.override.overridden_by_role)}), {formatDateTime(entry.override.created_at)}: “{entry.override.reason}”
+                                    Override by <PersonName id={entry.override.overridden_by} /> ({humanize(entry.override.overridden_by_role)}), {formatDateTime(entry.override.created_at)}: “{entry.override.reason}”
                                   </p>
                                 ) : null}
                                 {entry.assessment_reasons.length ? (

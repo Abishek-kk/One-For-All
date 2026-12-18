@@ -22,6 +22,7 @@ const PlanDetailPage = lazy(() => import('@/pages/PlanDetailPage').then((m) => (
 const PriorityPage = lazy(() => import('@/pages/PriorityPage').then((m) => ({ default: m.PriorityPage })));
 const RecommendationsPage = lazy(() => import('@/pages/RecommendationsPage').then((m) => ({ default: m.RecommendationsPage })));
 const RecordsPage = lazy(() => import('@/pages/RecordsPage').then((m) => ({ default: m.RecordsPage })));
+const SettingsPage = lazy(() => import('@/pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 const TasksPage = lazy(() => import('@/pages/TasksPage').then((m) => ({ default: m.TasksPage })));
 
 /** Phase 2 pages read live server data only, within the permission the server checks for them. */
@@ -46,6 +47,7 @@ const PAGES: Record<string, ReactNode> = {
   // The City Blueprint map also works in the demo preview (blueprint layers only, no records).
   '/map': <Suspense fallback={<SkeletonRows rows={8} />}><InfrastructureMapPage /></Suspense>,
   '/audit-logs': <Live permission="submission:review"><AuditLogsPage /></Live>,
+  '/settings': <Live><SettingsPage /></Live>,
 };
 
 export function App() {

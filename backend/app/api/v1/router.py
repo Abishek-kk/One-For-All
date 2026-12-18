@@ -5,6 +5,7 @@ from fastapi import APIRouter
 from app.api.v1.endpoints import (
     action_plans,
     admin,
+    audit_logs,
     auth,
     blueprint,
     decision_agent,
@@ -15,6 +16,7 @@ from app.api.v1.endpoints import (
     planned_works,
     tasks,
     urban_state,
+    user_admin,
     users,
     work_conflicts,
 )
@@ -36,4 +38,8 @@ api_router.include_router(intelligence.router)
 api_router.include_router(decision_agent.router)
 api_router.include_router(action_plans.router)
 api_router.include_router(tasks.router)
+api_router.include_router(audit_logs.router)
 api_router.include_router(admin.router)
+api_router.include_router(user_admin.account_router)
+api_router.include_router(user_admin.users_router)
+api_router.include_router(user_admin.departments_router)

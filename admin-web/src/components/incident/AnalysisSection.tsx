@@ -14,9 +14,10 @@ import { inputClass } from '@/lib/forms';
 import { Bullets, Notice } from '@/components/ui/Page';
 import { Panel } from '@/components/ui/Panel';
 import { ErrorState, SkeletonRows, Spinner } from '@/components/ui/States';
+import { PersonName } from '@/components/ui/PersonName';
 import { useServerAction } from '@/data/live';
 import { formatDateTime, formatNumber, humanize } from '@/lib/format';
-import { actorLabel, CONFIDENCE_LABEL, CONFIDENCE_TONE, RISK_TONE } from '@/lib/labels';
+import { CONFIDENCE_LABEL, CONFIDENCE_TONE, RISK_TONE } from '@/lib/labels';
 import { SEVERITY_LABEL } from '@/lib/status';
 
 function RunButton({ label, run, disabled }: { label: string; run: () => Promise<unknown>; disabled?: boolean }) {
@@ -173,7 +174,7 @@ export function AnalysisSection({
             aside={
               <span className="flex flex-wrap items-center gap-2">
                 <Badge tone={analysis.review.status === 'PENDING_REVIEW' ? 'warning' : analysis.review.status === 'REJECTED' ? 'danger' : 'success'}>
-                  {analysis.review.status === 'PENDING_REVIEW' ? 'Awaiting administrator review' : `${humanize(analysis.review.status)} by ${actorLabel(analysis.review.reviewed_by, user.id)}`}
+                  {analysis.review.status === 'PENDING_REVIEW' ? 'Awaiting administrator review' : <>{humanize(analysis.review.status)} by <PersonName id={analysis.review.reviewed_by} /></>}
                 </Badge>
                 {canReview && analysis.review.status === 'PENDING_REVIEW' ? (
                   <Button className="!py-1 text-xs" onClick={() => setReviewing(true)}>
@@ -233,7 +234,7 @@ export function AnalysisSection({
                   </div>
                   {explanation.override ? (
                     <p className="text-xs text-slate-600">
-                      Overridden from {SEVERITY_LABEL[explanation.computed_level]} by {actorLabel(explanation.override.overridden_by, user.id)}: “{explanation.override.reason}”
+                      Overridden from {SEVERITY_LABEL[explanation.computed_level]} by <PersonName id={explanation.override.overridden_by} />: “{explanation.override.reason}”
                     </p>
                   ) : null}
                   {explanation.potential_level !== explanation.computed_level ? (

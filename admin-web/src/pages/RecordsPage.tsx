@@ -4,7 +4,6 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 
 import { INCIDENT_CATEGORIES } from '@/api/aiTypes';
 import type { DepartmentCode, IncidentStatus, PlannedWorkStatus, PriorityLevel, Severity } from '@/api/types';
-import { useSession } from '@/auth/useAuth';
 import { DepartmentLabel, Reference } from '@/components/dashboard/RecordCells';
 import { AiPriorityCell, Coordinates, DecisionCell } from '@/components/records/Cells';
 import { Badge } from '@/components/ui/Badge';
@@ -12,10 +11,10 @@ import { Button } from '@/components/ui/Button';
 import { inputClass } from '@/lib/forms';
 import { Notice, PageHeader, Pagination } from '@/components/ui/Page';
 import { EmptyState, ErrorState, SkeletonRows } from '@/components/ui/States';
+import { PersonName } from '@/components/ui/PersonName';
 import { useDepartments, useIncidentRecords, usePlanLookup, usePlannedWorkRecords, usePriorityLookup } from '@/data/live';
 import { DEPARTMENTS } from '@/lib/departments';
 import { formatDateTime, formatNumber, humanize } from '@/lib/format';
-import { actorLabel } from '@/lib/labels';
 import { SEVERITY_LABEL, SEVERITY_TONE, STATUS_LABEL, STATUS_TONE } from '@/lib/status';
 
 const PAGE_SIZE = 25;
@@ -141,7 +140,6 @@ function Toolbar({ get, update, children, searchHint }: Omit<FilterProps, 'offse
 
 function IncidentRecords({ get, update, offset }: FilterProps) {
   const navigate = useNavigate();
-  const { user } = useSession();
   const query = useIncidentRecords({
     lifecycle: 'ALL',
     department: get('department') ? [get('department') as DepartmentCode] : undefined,
@@ -282,7 +280,7 @@ function IncidentRecords({ get, update, offset }: FilterProps) {
                           {i.description ? <p className="mt-1 line-clamp-2 text-xs text-slate-500">{i.description}</p> : null}
                         </td>
                         <td className="px-3 py-2.5 text-xs text-slate-700">{humanize(i.incident_type)}</td>
-                        <td className="px-3 py-2.5 text-xs text-slate-600">{actorLabel(i.reported_by, user.id)}</td>
+                        <td className="px-3 py-2.5 text-xs text-slate-600"><PersonName id={i.reported_by} /></td>
                         <td className="whitespace-nowrap px-3 py-2.5"><DepartmentLabel code={i.department.code} /></td>
                         <td className="whitespace-nowrap px-3 py-2.5 text-xs text-slate-600">
                           <time dateTime={i.reported_at}>{formatDateTime(i.reported_at)}</time>
@@ -301,16 +299,12 @@ function IncidentRecords({ get, update, offset }: FilterProps) {
         )}
         {query.data ? <Pagination total={query.data.total} limit={PAGE_SIZE} offset={offset} onChange={(o) => update({ offset: String(o) })} /> : null}
       </section>
-      <p className="text-xs text-slate-500">
-        Reporting workers are shown by user ID: the server has no endpoint to look up another user’s name.
-      </p>
     </>
   );
 }
 
 function PlannedRecords({ get, update, offset }: FilterProps) {
   const navigate = useNavigate();
-  const { user } = useSession();
   const departments = useDepartments();
   const departmentId = departments.data?.find((d) => d.code === get('department'))?.id;
   const query = usePlannedWorkRecords({
@@ -388,7 +382,7 @@ function PlannedRecords({ get, update, offset }: FilterProps) {
                       {w.description ? <p className="mt-1 line-clamp-2 text-xs text-slate-500">{w.description}</p> : null}
                     </td>
                     <td className="px-3 py-2.5 text-xs text-slate-700">{humanize(w.work_type)}</td>
-                    <td className="px-3 py-2.5 text-xs text-slate-600">{actorLabel(w.submitted_by, user.id)}</td>
+                    <td className="px-3 py-2.5 text-xs text-slate-600"><PersonName id={w.submitted_by} /></td>
                     <td className="whitespace-nowrap px-3 py-2.5"><DepartmentLabel code={w.department.code} /></td>
                     <td className="whitespace-nowrap px-3 py-2.5 text-xs text-slate-600">
                       {formatDateTime(w.planned_start)} – {formatDateTime(w.planned_end)}

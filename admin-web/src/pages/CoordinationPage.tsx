@@ -16,10 +16,11 @@ import { inputClass, MIN_REASON, reasonHint } from '@/lib/forms';
 import { Bullets, Notice, PageHeader, Pagination } from '@/components/ui/Page';
 import { Panel } from '@/components/ui/Panel';
 import { EmptyState, ErrorState, SkeletonRows, Spinner } from '@/components/ui/States';
+import { PersonName } from '@/components/ui/PersonName';
 import { useConflicts, useCoordination, useCoordinations, usePlan, usePlans, useServerAction } from '@/data/live';
 import { DEPARTMENTS } from '@/lib/departments';
 import { formatDateTime, humanize } from '@/lib/format';
-import { actorLabel, CONFLICT_STATUS_TONE, FINDING_CLASS, PLAN_STATUS_LABEL, PLAN_STATUS_TONE } from '@/lib/labels';
+import { CONFLICT_STATUS_TONE, FINDING_CLASS, PLAN_STATUS_LABEL, PLAN_STATUS_TONE } from '@/lib/labels';
 import { SEVERITY_LABEL, SEVERITY_TONE } from '@/lib/status';
 
 const PAGE_SIZE = 15;
@@ -256,7 +257,7 @@ function Conflicts({ department }: { department: DepartmentCode | '' }) {
               ) : null}
               {c.status_note ? (
                 <p className="text-xs text-slate-500">
-                  {humanize(c.status)} by {actorLabel(c.status_changed_by, user.id)}{c.status_changed_at ? ` ${formatDateTime(c.status_changed_at)}` : ''}: “{c.status_note}”{c.resolution ? ` (${humanize(c.resolution)})` : ''}
+                  {humanize(c.status)} by <PersonName id={c.status_changed_by} />{c.status_changed_at ? ` ${formatDateTime(c.status_changed_at)}` : ''}: “{c.status_note}”{c.resolution ? ` (${humanize(c.resolution)})` : ''}
                 </p>
               ) : null}
               <div className="flex flex-wrap gap-2">

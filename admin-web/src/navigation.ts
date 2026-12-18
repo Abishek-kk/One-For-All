@@ -35,11 +35,5 @@ export const NAV_ITEMS: NavItem[] = [
   { path: '/map', label: 'Infrastructure Map', icon: Map },
   // Built from the per-record histories, which every reviewing administrator may read.
   { path: '/audit-logs', label: 'Audit Logs', icon: ScrollText, permission: 'submission:review' },
-  {
-    path: '/settings',
-    label: 'Settings',
-    icon: Settings,
-    summary: 'Your profile, session and console preferences.',
-    backend: { available: ['GET /users/me', 'GET /auth/permissions'], missing: ['User and department management endpoints'] },
-  },
+  { path: '/settings', label: 'Settings', icon: Settings },
 ];

@@ -15,9 +15,10 @@ import { Button } from '@/components/ui/Button';
 import { Bullets, Facts, PageHeader } from '@/components/ui/Page';
 import { Panel } from '@/components/ui/Panel';
 import { EmptyState, ErrorState, SkeletonRows, Spinner } from '@/components/ui/States';
+import { PersonName } from '@/components/ui/PersonName';
 import { useConflicts, usePlannedWork, usePlannedWorkDecision, usePlans, useServerAction } from '@/data/live';
 import { formatDateTime, humanize } from '@/lib/format';
-import { ACTION_PRIORITY_TONE, actionDepartmentName, actorLabel, CONFLICT_STATUS_TONE, PLAN_STATUS_LABEL, PLAN_STATUS_TONE, RISK_TONE } from '@/lib/labels';
+import { ACTION_PRIORITY_TONE, actionDepartmentName, CONFLICT_STATUS_TONE, PLAN_STATUS_LABEL, PLAN_STATUS_TONE, RISK_TONE } from '@/lib/labels';
 import { SEVERITY_LABEL, SEVERITY_TONE, STATUS_LABEL, STATUS_TONE } from '@/lib/status';
 
 /** The server's allowed planned-work status changes (backend planned_work_service.TRANSITIONS). */
@@ -82,7 +83,7 @@ export function PlannedWorkDetailPage() {
               items={[
                 ['Work type', humanize(w.work_type)],
                 ['Department', <DepartmentLabel key="d" code={w.department.code} />],
-                ['Submitted by', w.submitted_by ? `${actorLabel(w.submitted_by, user.id)} (ID ${w.submitted_by})` : null],
+                ['Submitted by', w.submitted_by ? <PersonName key="sb" id={w.submitted_by} detailed /> : null],
                 ['Planned start', formatDateTime(w.planned_start)],
                 ['Planned end', formatDateTime(w.planned_end)],
                 ['Submitted', formatDateTime(w.created_at)],

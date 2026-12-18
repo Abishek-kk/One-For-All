@@ -1,16 +1,14 @@
 import { ArrowRight, Cpu, Siren, UserCog } from 'lucide-react';
 
-import { useSession } from '@/auth/useAuth';
 import { Badge } from '@/components/ui/Badge';
 import { EmptyState, ErrorState, SkeletonRows } from '@/components/ui/States';
+import { PersonName } from '@/components/ui/PersonName';
 import { usePriorityHistory } from '@/data/live';
 import { formatDateTime, humanize } from '@/lib/format';
-import { actorLabel } from '@/lib/labels';
 import { SEVERITY_LABEL } from '@/lib/status';
 
 /** An incident's priority changes, overrides and escalations, merged in time order (newest first). */
 export function PriorityHistoryList({ incidentId }: { incidentId: string }) {
-  const { user } = useSession();
   const query = usePriorityHistory(incidentId);
   if (query.isPending) return <SkeletonRows rows={3} />;
   if (query.isError) return <ErrorState error={query.error} onRetry={() => query.refetch()} compact />;
@@ -26,7 +24,7 @@ export function PriorityHistoryList({ incidentId }: { incidentId: string }) {
           : c.change_type === 'OVERRIDE_SET'
             ? 'Administrator overrode the priority'
             : 'Administrator removed the override',
-      who: c.change_type === 'COMPUTED' ? 'Central agent' : actorLabel(c.changed_by, user.id),
+      who: c.change_type === 'COMPUTED' ? 'Central agent' : <PersonName id={c.changed_by} />,
       levels: [c.from_level, c.to_level] as const,
       detail: c.reason,
     })),
@@ -35,7 +33,7 @@ export function PriorityHistoryList({ incidentId }: { incidentId: string }) {
       at: e.created_at,
       icon: Siren,
       title: `${e.level === 'EMERGENCY' ? 'Emergency' : 'Urgent'} escalation · ${humanize(e.status)}`,
-      who: e.acknowledged_by ? `Acknowledged by ${actorLabel(e.acknowledged_by, user.id)}${e.acknowledged_at ? ` ${formatDateTime(e.acknowledged_at)}` : ''}` : `Raised on ${humanize(e.trigger).toLowerCase()}`,
+      who: e.acknowledged_by ? <>Acknowledged by <PersonName id={e.acknowledged_by} />{e.acknowledged_at ? ` ${formatDateTime(e.acknowledged_at)}` : ''}</> : `Raised on ${humanize(e.trigger).toLowerCase()}`,
       levels: [null, null] as const,
       detail: e.rules.map((r) => r.reason).join(' ') + (e.acknowledgement_note ? ` Note: ${e.acknowledgement_note}` : ''),
     })),

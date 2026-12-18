@@ -101,6 +101,15 @@ export const useTaskUpdates = (id: string | null) =>
   useLiveQuery(['task-updates', id], (api) => api.taskUpdates(id!), { enabled: id !== null });
 export const useFieldWorkers = (department?: Parameters<Api['fieldWorkers']>[0]) =>
   useLiveQuery(['field-workers', department], (api) => api.fieldWorkers(department));
+export const useAuditLogs = (params: Parameters<Api['auditLogs']>[0]) =>
+  useLiveQuery(['audit-logs', params], (api) => api.auditLogs(params), { refetchInterval: 30_000 });
+export const useUserSummary = (id: string | null | undefined) =>
+  useLiveQuery(['user', id], (api) => api.user(id!), { enabled: Boolean(id) });
+export const useMyProfile = () => useLiveQuery(['my-profile'], (api) => api.profile());
+export const useManagedUsers = (params: Parameters<Api['managedUsers']>[0]) =>
+  useLiveQuery(['managed-users', params], (api) => api.managedUsers(params));
+export const useManagedDepartments = () => useLiveQuery(['managed-departments'], (api) => api.managedDepartments());
+export const useAuditFacets = () => useLiveQuery(['audit-facets'], (api) => api.auditFacets());
 export const usePlanHistory = (id: string) => useLiveQuery(['plan-history', id], (api) => api.planHistory(id));
 export const useEmergencies = (status: ('OPEN' | 'ACKNOWLEDGED' | 'SUPERSEDED')[] = ['OPEN']) =>
   useLiveQuery(['emergencies', status], (api) => api.emergencies({ status }), { refetchInterval: 60_000 });

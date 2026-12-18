@@ -457,7 +457,8 @@ only as salted scrypt hashes (`users.password_hash`, see `app/auth/passwords.py`
 After `alembic upgrade head`:
 
 ```bash
-python -m app.auth.demo_users                       # creates/resets 9 accounts, password UrbanATC@2026
+python -m app.auth.demo_users                       # creates the 10 accounts that are missing, password UrbanATC@2026
+python -m app.auth.demo_users --reset               # also resets existing ones (role, department, status, password)
 python -m app.auth.demo_users --password Secret123  # another password
 python -m app.auth.demo_users --set-password water.worker@urbanatc.demo --password Secret123
 ```
@@ -470,11 +471,16 @@ python -m app.auth.demo_users --set-password water.worker@urbanatc.demo --passwo
 | DEPARTMENT_ADMIN | power.admin@urbanatc.demo      | EL-ADMIN    |
 | DEPARTMENT_ADMIN | waste.admin@urbanatc.demo      | WS-ADMIN    |
 | FIELD_WORKER     | water.worker@urbanatc.demo     | WM-1001     |
+| FIELD_WORKER     | water.worker2@urbanatc.demo    | WM-1002     |
 | FIELD_WORKER     | roads.worker@urbanatc.demo     | RT-1001     |
 | FIELD_WORKER     | power.worker@urbanatc.demo     | EL-1001     |
 | FIELD_WORKER     | waste.worker@urbanatc.demo     | WS-1001     |
 
 The admin website accepts the two admin roles; the mobile app is for field workers.
+
+Existing accounts are left alone on later runs, so changes made in the website's Settings
+(passwords, deactivations, role changes) survive a restart. Settings uses `POST /users/me/password`,
+`/admin/users` and `/admin/departments`.
 
 ### Accounts and roles (provisioning)
 

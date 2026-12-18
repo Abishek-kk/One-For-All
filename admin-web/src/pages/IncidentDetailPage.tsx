@@ -14,12 +14,13 @@ import { CityContextPanel } from '@/components/records/CityContextPanel';
 import { LocationMap, Photos, StatusDialog } from '@/components/records/RecordParts';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { Facts, MissingEndpoint, PageHeader } from '@/components/ui/Page';
+import { Facts, PageHeader } from '@/components/ui/Page';
 import { Panel } from '@/components/ui/Panel';
 import { EmptyState, ErrorState, SkeletonRows, Spinner } from '@/components/ui/States';
+import { PersonName, PersonContact } from '@/components/ui/PersonName';
 import { useCoordination, useIncident, useIncidentAnalysis, usePlans, usePriorityExplanation, useServerAction } from '@/data/live';
 import { formatDateTime, humanize } from '@/lib/format';
-import { actorLabel, PLAN_STATUS_LABEL, PLAN_STATUS_TONE } from '@/lib/labels';
+import { PLAN_STATUS_LABEL, PLAN_STATUS_TONE } from '@/lib/labels';
 import { SEVERITY_LABEL, SEVERITY_TONE, STATUS_LABEL, STATUS_TONE } from '@/lib/status';
 
 /** The server's allowed incident status changes (backend incident_service.TRANSITIONS). It
@@ -94,7 +95,8 @@ export function IncidentDetailPage() {
               items={[
                 ['Incident type', humanize(i.incident_type)],
                 ['Department', <DepartmentLabel key="d" code={i.department.code} />],
-                ['Reporting worker', i.reported_by ? `${actorLabel(i.reported_by, user.id)} (ID ${i.reported_by})` : null],
+                ['Reporting worker', i.reported_by ? <PersonName key="rw" id={i.reported_by} detailed /> : null],
+                ['Reporter contact', i.reported_by ? <PersonContact key="rc" id={i.reported_by} /> : null],
                 ['Submitted', formatDateTime(i.reported_at)],
                 ['Last updated', formatDateTime(i.updated_at)],
                 ['Resolved', i.resolved_at ? formatDateTime(i.resolved_at) : '—'],
@@ -105,9 +107,6 @@ export function IncidentDetailPage() {
                 ['Coordinator priority', humanize(i.priority)],
               ]}
             />
-            <MissingEndpoint feature="Reporting worker details" endpoints={['GET /users/{id} (name, employee ID, phone of another user)']}>
-              The incident records only the reporter’s user ID.
-            </MissingEndpoint>
           </div>
         </Panel>
         <Panel title="City map" description="Reported location on the City Blueprint, with the department's network, important places and the associated features (highlighted).">

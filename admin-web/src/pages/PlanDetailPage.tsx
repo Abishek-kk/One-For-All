@@ -11,9 +11,10 @@ import { Badge } from '@/components/ui/Badge';
 import { Bullets, Facts, Notice, PageHeader } from '@/components/ui/Page';
 import { Panel } from '@/components/ui/Panel';
 import { ErrorState, SkeletonRows } from '@/components/ui/States';
+import { PersonName } from '@/components/ui/PersonName';
 import { usePlan, usePlanHistory } from '@/data/live';
 import { formatDateTime, humanize } from '@/lib/format';
-import { ACTION_PRIORITY_TONE, actionDepartmentName, actorLabel, CONFIDENCE_LABEL, CONFIDENCE_TONE, PLAN_STATUS_LABEL, PLAN_STATUS_TONE, RISK_TONE } from '@/lib/labels';
+import { ACTION_PRIORITY_TONE, actionDepartmentName, CONFIDENCE_LABEL, CONFIDENCE_TONE, PLAN_STATUS_LABEL, PLAN_STATUS_TONE, RISK_TONE } from '@/lib/labels';
 
 /** The plan's actions grouped by dependency stage, in execution order. */
 export function ActionSequence({ plan }: { plan: PlanDocument }) {
@@ -87,7 +88,7 @@ export function PlanDetailPage() {
             <Reference value={p.plan_number} />
             <Badge tone={PLAN_STATUS_TONE[p.status]} dot>{PLAN_STATUS_LABEL[p.status]}</Badge>
             <span className="text-xs">Version {p.version} · generated {formatDateTime(p.generated_at)}</span>
-            {p.approved_by ? <span className="text-xs">Approved by {actorLabel(p.approved_by, user.id)} {p.approved_at ? formatDateTime(p.approved_at) : ''}</span> : null}
+            {p.approved_by ? <span className="text-xs">Approved by <PersonName id={p.approved_by} /> {p.approved_at ? formatDateTime(p.approved_at) : ''}</span> : null}
           </span>
         }
       />
@@ -269,7 +270,7 @@ export function PlanDetailPage() {
                         v{v.version} · {humanize(v.change_type)}
                       </p>
                       <p className="text-slate-500">
-                        {actorLabel(v.created_by, user.id)} · {formatDateTime(v.created_at)}
+                        <PersonName id={v.created_by} /> · {formatDateTime(v.created_at)}
                         {v.reason ? ` · “${v.reason}”` : ''}
                       </p>
                     </li>
@@ -283,7 +284,7 @@ export function PlanDetailPage() {
                         <li key={a.approval_id} className="text-xs">
                           <p className="font-medium text-slate-900">{humanize(a.decision)}</p>
                           <p className="text-slate-500">
-                            {a.reviewed_by ? `${actorLabel(a.reviewed_by, user.id)} · ${a.reviewed_at ? formatDateTime(a.reviewed_at) : ''}` : `Requested ${formatDateTime(a.created_at)}`}
+                            {a.reviewed_by ? <><PersonName id={a.reviewed_by} /> · {a.reviewed_at ? formatDateTime(a.reviewed_at) : ''}</> : `Requested ${formatDateTime(a.created_at)}`}
                             {a.comments ? ` · “${a.comments}”` : ''}
                           </p>
                         </li>

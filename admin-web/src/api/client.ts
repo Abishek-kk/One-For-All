@@ -142,6 +142,8 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   if (!response.ok && !options.acceptStatus?.includes(response.status)) {
     throw toApiError(response.status, await readError(response));
   }
+  // 204 No Content (e.g. a password change) has no body to read.
+  if (response.status === 204) return undefined as T;
   try {
     return (await response.json()) as T;
   } catch {

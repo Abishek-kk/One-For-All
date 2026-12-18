@@ -48,6 +48,16 @@ import type {
   Severity,
   UrbanStateOverview,
   UserProfile,
+  AuditEntry,
+  AuditFacets,
+  AuditQuery,
+  UserSummary,
+  DepartmentUpdateBody,
+  ManagedDepartment,
+  ManagedUser,
+  RoleCode,
+  UserCreateBody,
+  UserUpdateBody,
 } from './types';
 
 /** GET /incidents filters (backend/app/api/deps.py `incident_filters`). */
@@ -65,6 +75,20 @@ export interface IncidentQuery {
 
 export const serverApi = {
   profile: (token?: string) => apiRequest<UserProfile>('/users/me', { token }),
+  // ---------------------------------------------------------- settings
+  changeMyPassword: (current_password: string, new_password: string) =>
+    apiRequest<void>('/users/me/password', { method: 'POST', body: { current_password, new_password } }),
+  managedUsers: (params: { q?: string; role?: RoleCode; department?: DepartmentCode; active?: boolean; limit?: number; offset?: number }) =>
+    apiRequest<Listing<ManagedUser>>('/admin/users', { query: { ...params } }),
+  createUser: (body: UserCreateBody) => apiRequest<ManagedUser>('/admin/users', { method: 'POST', body }),
+  updateUser: (id: string, body: UserUpdateBody) => apiRequest<ManagedUser>(`/admin/users/${id}`, { method: 'PATCH', body }),
+  resetUserPassword: (id: string, new_password: string) =>
+    apiRequest<ManagedUser>(`/admin/users/${id}/password`, { method: 'POST', body: { new_password } }),
+  managedDepartments: () => apiRequest<ManagedDepartment[]>('/admin/departments'),
+  updateDepartment: (id: string, body: DepartmentUpdateBody) =>
+    apiRequest<ManagedDepartment>(`/admin/departments/${id}`, { method: 'PATCH', body }),
+  /** Another user's name, employee ID, role and department; email and phone only when in scope. */
+  user: (id: string) => apiRequest<UserSummary>(`/users/${id}`),
   permissions: (token?: string) => apiRequest<PermissionsResponse>('/auth/permissions', { token }),
   /** 503 with status not_ready when the database is down: still a readable answer. */
   readiness: () =>
@@ -166,6 +190,10 @@ export const serverApi = {
   taskUpdates: (id: string) => apiRequest<TaskUpdate[]>(`/tasks/${id}/updates`),
   fieldWorkers: (department?: DepartmentCode) =>
     apiRequest<FieldWorker[]>('/users', { query: { role: 'FIELD_WORKER', department } }),
+  // ---------------------------------------------------------- audit log (read-only)
+  auditLogs: (params: AuditQuery) => apiRequest<Listing<AuditEntry>>('/audit-logs', { query: { ...params } }),
+  auditFacets: () => apiRequest<AuditFacets>('/audit-logs/facets'),
+
   /** Runs (or reuses) the central agent's decision and stores a PENDING_APPROVAL plan. */
   generatePlan: (subject: { incident_id?: string; planned_work_id?: string }) =>
     apiRequest<PlanOut>('/action-plans/generate', { method: 'POST', body: subject, timeoutMs: 120_000 }),

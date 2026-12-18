@@ -271,3 +271,123 @@ export interface FieldWorker {
   department: DepartmentCode;
   open_tasks: number;
 }
+
+// ------------------------------------------------------------------ audit log (read-only)
+export type AuditEntityType =
+  | 'DEPARTMENT'
+  | 'ROLE'
+  | 'USER'
+  | 'INFRASTRUCTURE_ASSET'
+  | 'INCIDENT'
+  | 'PLANNED_WORK'
+  | 'VERIFICATION'
+  | 'ACTION_PLAN'
+  | 'APPROVAL'
+  | 'TASK'
+  | 'TASK_PROGRESS_UPDATE'
+  | 'EVIDENCE'
+  | 'NOTIFICATION';
+
+export interface AuditActor {
+  id: string;
+  full_name: string;
+  employee_id: string;
+  role: string;
+  department: string | null;
+}
+
+export interface AuditEntry {
+  id: number;
+  created_at: string;
+  /** Null: Urban ATC itself (automated analysis, rules, scheduled jobs). */
+  actor: AuditActor | null;
+  action: string;
+  entity_type: AuditEntityType;
+  entity_id: string | null;
+  entity_label: string | null;
+  description: string | null;
+  old_values: Record<string, unknown> | null;
+  new_values: Record<string, unknown> | null;
+}
+
+export interface AuditFacets {
+  actions: string[];
+  entity_types: AuditEntityType[];
+}
+
+export interface AuditQuery {
+  action?: string[];
+  entity_type?: AuditEntityType;
+  entity_id?: string;
+  system?: boolean;
+  since?: string;
+  until?: string;
+  q?: string;
+  limit?: number;
+  offset?: number;
+}
+
+/** Another user, as GET /users/{id} returns them. Contact details are null when out of scope. */
+export interface UserSummary {
+  id: string;
+  employee_id: string;
+  full_name: string;
+  role: { code: string; name: string };
+  department: { id: string; code: DepartmentCode; name: string } | null;
+  account_status: 'ACTIVE' | 'INACTIVE';
+  email: string | null;
+  phone_number: string | null;
+}
+
+// ------------------------------------------------------- settings: users and departments
+export interface ManagedUser {
+  id: string;
+  employee_id: string;
+  full_name: string;
+  email: string;
+  phone_number: string | null;
+  role: { code: RoleCode; name: string };
+  department: { id: string; code: DepartmentCode; name: string } | null;
+  account_status: 'ACTIVE' | 'INACTIVE';
+  /** False: the account cannot sign in until a password is set. */
+  has_password: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface UserCreateBody {
+  employee_id: string;
+  full_name: string;
+  email: string;
+  phone_number?: string | null;
+  role: RoleCode;
+  department: DepartmentCode | null;
+  password: string;
+}
+
+export interface UserUpdateBody {
+  full_name?: string;
+  email?: string;
+  phone_number?: string | null;
+  role?: RoleCode;
+  department?: DepartmentCode | null;
+  is_active?: boolean;
+}
+
+export interface ManagedDepartment {
+  id: string;
+  code: DepartmentCode;
+  name: string;
+  description: string | null;
+  is_active: boolean;
+  users: { role: RoleCode; active: number; inactive: number }[];
+  open_tasks: number;
+  updated_at: string;
+}
+
+export interface DepartmentUpdateBody {
+  name?: string;
+  description?: string | null;
+  is_active?: boolean;
+  reason?: string;
+}
