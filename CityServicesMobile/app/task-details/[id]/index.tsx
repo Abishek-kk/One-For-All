@@ -23,6 +23,7 @@ import { TaskUpdateTimeline } from '@/components/tasks/TaskUpdateTimeline';
 import { AppButton, AppText, Badge, Divider, InfoRow } from '@/components/ui';
 import { severityAppearance } from '@/constants/incidentOptions';
 import { useStartTask, useTask } from '@/hooks/queries';
+import { isServerConfigured } from '@/services/server/config';
 import { theme } from '@/theme';
 import type { Task } from '@/types/tasks';
 import type { TaskUpdateMode } from '@/utils/schemas';
@@ -126,9 +127,9 @@ function TaskDetail({ task }: { task: Task }) {
         <InfoRow label="Assigned" value={formatDateTime(task.assignedAt)} />
       </Section>
 
-      {task.planId ? (
+      {task.planId && !isServerConfigured ? (
         <AppButton
-          title={`Related Action Plan ${task.planId}`}
+          title="Related Action Plan"
           variant="outline"
           icon={Workflow}
           fullWidth
