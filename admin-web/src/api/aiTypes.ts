@@ -978,3 +978,17 @@ export interface Listing<T> {
 }
 
 export type { IncidentLifecycle };
+
+/** POST /action-plans/{id}/modify */
+export interface PlanActionEdit {
+  action_id: string;
+  description?: string;
+  department?: ActionDepartment;
+  priority?: ActionPriority;
+  instructions?: string;
+  remove?: boolean;
+}
+export interface PlanModification {
+  reason: string;
+  actions: PlanActionEdit[];
+}

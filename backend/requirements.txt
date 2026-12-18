@@ -19,8 +19,6 @@ shapely==2.2.0
 # In-memory infrastructure dependency graph (no graph database)
 networkx==3.7
 
-# --- Firebase foundation (not initialised in Phase 01)
-firebase-admin==7.8.0
 
 # --- Testing and code quality
 pytest==9.2.0

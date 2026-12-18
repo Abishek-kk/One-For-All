@@ -18,6 +18,7 @@ import type {
   Listing,
   MultiIncidentItem,
   PlanHistory,
+  PlanModification,
   PlanOut,
   PlanSummary,
   ActionPlanStatus,
@@ -40,6 +41,10 @@ import type {
   PrioritisationRun,
   PriorityLevel,
   ReadinessResponse,
+  FieldTask,
+  FieldWorker,
+  TaskStatus,
+  TaskUpdate,
   Severity,
   UrbanStateOverview,
   UserProfile,
@@ -146,6 +151,21 @@ export const serverApi = {
     apiRequest<Listing<PlanSummary>>('/action-plans', { query: { ...params } }),
   plan: (id: string) => apiRequest<PlanOut>(`/action-plans/${id}`),
   planHistory: (id: string) => apiRequest<PlanHistory>(`/action-plans/${id}/history`),
+  /** Administrator decisions on a plan awaiting approval. */
+  approvePlan: (id: string, comments?: string) => apiRequest<PlanOut>(`/action-plans/${id}/approve`, { method: 'POST', body: { comments: comments || null } }),
+  rejectPlan: (id: string, reason: string) => apiRequest<PlanOut>(`/action-plans/${id}/reject`, { method: 'POST', body: { reason } }),
+  modifyPlan: (id: string, body: PlanModification) => apiRequest<PlanOut>(`/action-plans/${id}/modify`, { method: 'POST', body }),
+
+  // ---------------------------------------------------------- field tasks
+  tasks: (params: { status?: TaskStatus[]; action_plan_id?: string; limit?: number; offset?: number }) =>
+    apiRequest<Listing<FieldTask>>('/tasks', { query: { ...params } }),
+  createTask: (body: { action_plan_id: string; action_id: string; assigned_to: string }) =>
+    apiRequest<FieldTask>('/tasks', { method: 'POST', body }),
+  reassignTask: (id: string, assigned_to: string, reason: string) =>
+    apiRequest<FieldTask>(`/tasks/${id}/assignee`, { method: 'PATCH', body: { assigned_to, reason } }),
+  taskUpdates: (id: string) => apiRequest<TaskUpdate[]>(`/tasks/${id}/updates`),
+  fieldWorkers: (department?: DepartmentCode) =>
+    apiRequest<FieldWorker[]>('/users', { query: { role: 'FIELD_WORKER', department } }),
   /** Runs (or reuses) the central agent's decision and stores a PENDING_APPROVAL plan. */
   generatePlan: (subject: { incident_id?: string; planned_work_id?: string }) =>
     apiRequest<PlanOut>('/action-plans/generate', { method: 'POST', body: subject, timeoutMs: 120_000 }),

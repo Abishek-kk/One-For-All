@@ -269,3 +269,30 @@ class PlanHistoryOut(BaseModel):
     status: ActionPlanStatus
     versions: list[PlanVersionOut] = Field(description="Oldest first; version 1 is the original")
     approvals: list[ApprovalOut]
+
+
+# ---------------------------------------------------------------- administrator decisions
+
+
+class ApproveRequest(BaseModel):
+    comments: str | None = Field(default=None, max_length=2000, description="Optional note")
+
+
+class RejectRequest(BaseModel):
+    reason: str = Field(min_length=3, max_length=2000, description="Why the plan is rejected")
+
+
+class ActionEdit(BaseModel):
+    """Changes to one action. Omitted fields stay as they are."""
+
+    action_id: str = Field(min_length=1, max_length=20)
+    description: str | None = Field(default=None, min_length=1, max_length=2000)
+    department: ActionOwner | None = None
+    priority: ActionPriority | None = None
+    instructions: str | None = Field(default=None, max_length=2000)
+    remove: bool = False
+
+
+class ModifyRequest(BaseModel):
+    reason: str = Field(min_length=3, max_length=2000, description="Why the plan is changed")
+    actions: list[ActionEdit] = Field(min_length=1, max_length=50)

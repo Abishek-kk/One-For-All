@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.auth.firebase import VerifiedToken
+from app.auth.tokens import VerifiedToken
 from app.core.config import Settings
 from app.db.session import get_db
 from app.intelligence import service as intelligence

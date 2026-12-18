@@ -23,7 +23,7 @@ export function toAdminUser(profile: UserProfile, permissions: PermissionsRespon
 }
 
 /**
- * The account behind a Firebase ID token, loaded from the server. Role, department and
+ * The account behind a server-issued access token, loaded from the server. Role, department and
  * permissions come only from the server; field workers are turned away (they use the app).
  */
 export async function loadAdminUser(token?: string): Promise<AdminUser> {

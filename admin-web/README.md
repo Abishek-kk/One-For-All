@@ -1,8 +1,8 @@
 # Urban ATC — Administration Console (web)
 
 Web console for **department** and **central administrators**. It uses the same Urban ATC FastAPI
-server ([`../backend`](../backend)) and the same Firebase sign-in as the mobile app
-([`../CityServicesMobile`](../CityServicesMobile)). It has no authentication system of its own.
+server ([`../backend`](../backend)) and the same server accounts and sign-in as the mobile app
+([`../CityServicesMobile`](../CityServicesMobile)). No external identity provider is needed.
 
 **Phase 1:** sign-in, the app layout with its navigation, and the operations dashboard.
 
@@ -22,19 +22,19 @@ React 19 · TypeScript · Vite · Tailwind CSS v4 · TanStack Query · React Rou
 ```bash
 cd admin-web
 npm install
-cp .env.example .env.local   # then set VITE_FIREBASE_API_KEY
+cp .env.example .env.local
 npm run dev                  # http://localhost:5173
 ```
 
-1. Start the backend first (see `../backend/README.md`) on `http://127.0.0.1:8000`, with
-   `FIREBASE_PROJECT_ID` set. In development, Vite proxies `/api` to the backend
-   (`VITE_API_PROXY_TARGET`), so you don't need to change the backend's CORS settings.
-2. Set `VITE_FIREBASE_API_KEY` to the Firebase Web API key. This is the same value as the mobile
-   app's `EXPO_PUBLIC_FIREBASE_API_KEY`.
-3. Sign in with the work email of a provisioned `DEPARTMENT_ADMIN` or `CENTRAL_ADMIN` account.
+1. Start the backend first (see `../backend/README.md`) on `http://127.0.0.1:8000`. In
+   development, Vite proxies `/api` to the backend (`VITE_API_PROXY_TARGET`), so you don't need
+   to change the backend's CORS settings.
+2. Create the demo accounts once: `python -m app.auth.demo_users` in `backend/` (password
+   `UrbanATC@2026`, e.g. `central.admin@urbanatc.demo`).
+3. Sign in with the work email or employee ID of a provisioned `DEPARTMENT_ADMIN` or `CENTRAL_ADMIN` account.
    Field-worker accounts are turned away and pointed to the mobile app.
 
-**Without a server:** leave `VITE_FIREBASE_API_KEY` empty and choose **Open demo preview**. The
+**Without a server:** set `VITE_ENABLE_DEMO=true` and choose **Open demo preview**. The
 demo uses invented sample data (`src/demo/`) for the dashboard only. A banner on every page says
 so, and a demo session never calls the server. The Phase 2 pages say they need the server in a
 demo session: they show stored AI analyses and decisions, which are never invented.
@@ -46,25 +46,23 @@ demo session: they show stored AI analyses and decisions, which are never invent
 The build is a static single-page app.
 
 1. Set the build-time variables (see `.env.example`), then `npm ci && npm run build`:
-   - `VITE_FIREBASE_API_KEY`: the Firebase Web API key.
    - `VITE_API_URL`: the API's origin (e.g. `https://api.example.gov`) when the console is served
      from a different origin. Add the console's origin to the backend's `CORS_ORIGINS`. Leave it
      empty when a reverse proxy serves the console and forwards `/api` to the backend on the same
      origin (no CORS change needed).
-   - `VITE_MAP_TILE_URL` / `VITE_MAP_ATTRIBUTION`: your map tile service. OpenStreetMap's public
-     tiles (the default) are for light development use only.
 2. Serve `dist/` from any static host (nginx, a CDN, object storage). **Rewrite unknown paths to
    `/index.html`** so deep links such as `/records/incidents/<id>` load the app. For nginx:
    `location / { try_files $uri /index.html; }`.
-3. Serve it over HTTPS. Firebase tokens are kept in `sessionStorage` for the tab's lifetime.
+3. Serve it over HTTPS. Sign-in tokens are kept in `sessionStorage` for the tab's lifetime.
 
 `npm run preview` serves the built `dist/` locally to check a build.
 
 ## How sign-in works
 
-1. The console sends the email and password to Firebase Auth over its REST API, the same way the
-   mobile app does (`src/api/firebaseAuth.ts`).
-2. It then calls `GET /users/me` and `GET /auth/permissions` with the Firebase ID token. Role,
+1. The console sends the email (or employee ID) and password to `POST /auth/login` on the Urban
+   ATC server, the same way the mobile app does (`src/api/serverAuth.ts`), and gets an access
+   token and a refresh token (`POST /auth/refresh`).
+2. It then calls `GET /users/me` and `GET /auth/permissions` with the access token. Role,
    department, scope and permissions always come from the server.
 3. The tokens are kept in `sessionStorage`, so the session survives a reload but ends when the tab
    closes. The token is refreshed before it expires, and a request that fails with
@@ -120,14 +118,12 @@ The console says these are missing instead of showing invented data:
 - **Photos:** evidence is stored as a reference (upload is a later server phase). Only `http(s)`
   links are shown as images; other references are labelled as not viewable.
 - **Notifications:** no endpoint to read them, although the table exists. Affects the bell menu.
-- **Sign-in by employee ID:** Firebase signs in by email, and no endpoint maps an employee ID to an
-  email. The form recognises an employee ID and asks for the work email instead.
 
 ## Structure
 
 ```
 src/
-  api/          HTTP client, Firebase REST auth, endpoint functions (endpoints.ts),
+  api/          HTTP client, server sign-in (serverAuth.ts), endpoint functions (endpoints.ts),
                 server response types (types.ts; aiTypes.ts for the central agent's results)
   auth/         Session state, admin-only access check, route guard
   data/         dashboard.ts (Phase 1, with demo data) and live.ts (Phase 2 queries and

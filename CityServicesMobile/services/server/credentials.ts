@@ -6,7 +6,7 @@ let current: ServerCredentials | null = null;
 const listeners = new Set<Listener>();
 
 /**
- * The signed-in user's Firebase tokens, in memory. The API client reads and refreshes them;
+ * The signed-in user's server-issued tokens, in memory. The API client reads and refreshes them;
  * the auth store fills them at sign-in, keeps a copy with a remembered session, and signs out
  * when they are cleared because the session can no longer be refreshed.
  */

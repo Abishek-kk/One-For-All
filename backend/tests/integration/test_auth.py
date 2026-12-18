@@ -14,7 +14,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.auth import service
-from app.auth.firebase import VerifiedToken
+from app.auth.tokens import VerifiedToken
 from app.core.config import Settings
 from app.core.exceptions import PermissionDeniedError
 from app.core.security import Permission, ensure_record_access, scope_filter

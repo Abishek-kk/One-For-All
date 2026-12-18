@@ -94,6 +94,13 @@ export const useCoordination = (incidentId: string) => useLiveQuery(['coordinati
 
 export const usePlans = (params: Parameters<Api['plans']>[0]) => useLiveQuery(['plans', params], (api) => api.plans(params));
 export const usePlan = (id: string) => useLiveQuery(['plan', id], (api) => api.plan(id));
+
+export const useTasks = (params: Parameters<Api['tasks']>[0]) =>
+  useLiveQuery(['tasks', params], (api) => api.tasks(params), { refetchInterval: 30_000 });
+export const useTaskUpdates = (id: string | null) =>
+  useLiveQuery(['task-updates', id], (api) => api.taskUpdates(id!), { enabled: id !== null });
+export const useFieldWorkers = (department?: Parameters<Api['fieldWorkers']>[0]) =>
+  useLiveQuery(['field-workers', department], (api) => api.fieldWorkers(department));
 export const usePlanHistory = (id: string) => useLiveQuery(['plan-history', id], (api) => api.planHistory(id));
 export const useEmergencies = (status: ('OPEN' | 'ACKNOWLEDGED' | 'SUPERSEDED')[] = ['OPEN']) =>
   useLiveQuery(['emergencies', status], (api) => api.emergencies({ status }), { refetchInterval: 60_000 });

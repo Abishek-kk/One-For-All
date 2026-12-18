@@ -181,6 +181,6 @@ def test_nothing_starts_verified_or_approved(table: str, column: str, default: s
     assert server_default.arg == default  # type: ignore[attr-defined]
 
 
-def test_users_have_no_password_column() -> None:
+def test_users_store_only_a_password_hash() -> None:
     columns = set(Base.metadata.tables["users"].columns.keys())
-    assert not {name for name in columns if "password" in name or "secret" in name}
+    assert {name for name in columns if "password" in name or "secret" in name} == {"password_hash"}

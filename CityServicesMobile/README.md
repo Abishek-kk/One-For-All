@@ -62,7 +62,7 @@ services/
   api.ts                 UrbanAtcApi interface; mock, or mock + server when configured
   mock/                  Mock implementation, sample seed data, local persistence and the
                          prototype AI simulation (simulatedIntelligence.ts)
-  server/                Urban ATC server: config, Firebase REST sign-in, authenticated client
+  server/                Urban ATC server: config, server sign-in, authenticated client
 store/                   authStore (session) and appStore (language, notification settings)
 types/                   Domain types
 utils/                   Zod schemas, validation, date and link helpers
@@ -90,13 +90,13 @@ Create `CityServicesMobile/.env.local` (git-ignored; see `.env.example`) and res
 
 ```dotenv
 EXPO_PUBLIC_API_URL=http://192.168.1.20:8000      # the FastAPI server, reachable from the phone
-EXPO_PUBLIC_FIREBASE_API_KEY=<Firebase Web API key>  # same Firebase project as the server
 ```
 
-With both set (`services/server/config.ts`):
+With it set (`services/server/config.ts`):
 
-- **Sign-in** uses the work email and password (Firebase Authentication REST API), then
-  `GET /api/v1/users/me`. Only provisioned server accounts with a department can sign in. The ID
+- **Sign-in** uses the work email or employee ID and password (`POST /api/v1/auth/login`;
+  demo accounts: `python -m app.auth.demo_users` in backend/), then
+  `GET /api/v1/users/me`. Only provisioned server accounts with a department can sign in. The access
   token is refreshed before it expires and on `401 token_expired`; a session that can no longer
   be refreshed signs out. "Remember me" keeps the session and its tokens on the device.
 - **Incident reports** go to `POST /api/v1/incidents`. The server analyses each one in the

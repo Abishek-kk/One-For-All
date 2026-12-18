@@ -13,6 +13,7 @@ from app.api.v1.endpoints import (
     incidents,
     intelligence,
     planned_works,
+    tasks,
     urban_state,
     users,
     work_conflicts,
@@ -20,8 +21,10 @@ from app.api.v1.endpoints import (
 
 api_router = APIRouter()
 api_router.include_router(health.router)
+api_router.include_router(auth.login_router)
 api_router.include_router(auth.router)
 api_router.include_router(users.router)
+api_router.include_router(tasks.workers_router)
 api_router.include_router(incidents.router)
 api_router.include_router(planned_works.router)
 api_router.include_router(work_conflicts.router)
@@ -32,4 +35,5 @@ api_router.include_router(urban_state.graph_router)
 api_router.include_router(intelligence.router)
 api_router.include_router(decision_agent.router)
 api_router.include_router(action_plans.router)
+api_router.include_router(tasks.router)
 api_router.include_router(admin.router)

@@ -1,9 +1,9 @@
-import type { Credentials } from './firebaseAuth';
+import type { Credentials } from './serverAuth';
 
 type Listener = (credentials: Credentials | null) => void;
 
 /**
- * The signed-in administrator's Firebase tokens. Kept in sessionStorage, so a session survives a
+ * The signed-in administrator's server-issued tokens. Kept in sessionStorage, so a session survives a
  * page reload but ends when the browser tab closes (an operations console is often shared).
  */
 const STORAGE_KEY = 'urban-atc-admin.credentials';

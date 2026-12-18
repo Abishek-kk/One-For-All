@@ -7,7 +7,7 @@ export type ApiErrorCode =
   | 'unauthorized'
   /** The console is not connected to a server. */
   | 'not_configured'
-  /** The server failed or is not ready (database or Firebase unavailable). */
+  /** The server failed or is not ready (database unavailable). */
   | 'server';
 
 /** A failed request. `serverCode` is the backend's own error code (e.g. not_prioritised). */

@@ -30,8 +30,8 @@ export function IntelligenceUnavailable({ error, onRetry }: IntelligenceUnavaila
       </AppText>
       {notConnected ? (
         <AppText variant="caption" color="textMuted">
-          Connect the app to the Urban ATC server (EXPO_PUBLIC_API_URL and
-          EXPO_PUBLIC_FIREBASE_API_KEY) to see real analysis results.
+          Connect the app to the Urban ATC server (EXPO_PUBLIC_API_URL) to see real analysis
+          results.
         </AppText>
       ) : null}
       {!final && onRetry ? (

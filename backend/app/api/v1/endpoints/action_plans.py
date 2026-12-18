@@ -24,11 +24,14 @@ from app.core.security import AuthenticatedUser, Permission
 from app.db.session import DbSession
 from app.models.enums import ActionPlanStatus, DepartmentCode, PriorityLevel
 from app.schemas.action_plan import (
+    ApproveRequest,
     GenerateRequest,
+    ModifyRequest,
     PlanHistoryOut,
     PlanList,
     PlanOut,
     PlanSummary,
+    RejectRequest,
 )
 from app.schemas.common import ErrorResponse
 from app.services import action_plan_service as service
@@ -45,6 +48,20 @@ router = APIRouter(
 PlanReviewer = Annotated[
     AuthenticatedUser, Depends(require_permissions(Permission.ACTION_PLAN_REVIEW))
 ]
+PlanDecider = Annotated[
+    AuthenticatedUser, Depends(require_permissions(Permission.ACTION_PLAN_DECIDE))
+]
+DECISION_RESPONSES: dict[int | str, dict[str, object]] = {
+    status.HTTP_403_FORBIDDEN: {
+        "model": ErrorResponse,
+        "description": "Not allowed to decide, or `central_approval_required` (a plan with "
+        "several departments is decided by a central administrator)",
+    },
+    status.HTTP_409_CONFLICT: {
+        "model": ErrorResponse,
+        "description": "`plan_not_awaiting_approval` or `plan_invalid`",
+    },
+}
 
 
 @router.post(
@@ -140,4 +157,58 @@ def plan_history(plan_id: uuid.UUID, user: PlanReviewer, session: DbSession) -> 
         service.history_response(
             plan, service.versions(session, plan), service.approvals(session, plan)
         )
+    )
+
+
+@router.post(
+    "/{plan_id}/approve",
+    summary="Approve a plan awaiting approval",
+    description="Records the approving administrator and time. The plan's actions can then be "
+    "assigned as field tasks. Participating departments' administrators are notified.",
+    responses=DECISION_RESPONSES,
+)
+def approve_plan(
+    plan_id: uuid.UUID,
+    user: PlanDecider,
+    session: DbSession,
+    body: ApproveRequest | None = None,
+) -> PlanOut:
+    plan = service.approve(session, user, plan_id, body.comments if body else None)
+    return PlanOut.model_validate(service.plan_response(plan))
+
+
+@router.post(
+    "/{plan_id}/reject",
+    summary="Reject a plan awaiting approval (reason required)",
+    responses=DECISION_RESPONSES,
+)
+def reject_plan(
+    plan_id: uuid.UUID, body: RejectRequest, user: PlanDecider, session: DbSession
+) -> PlanOut:
+    return PlanOut.model_validate(
+        service.plan_response(service.reject(session, user, plan_id, body.reason))
+    )
+
+
+@router.post(
+    "/{plan_id}/modify",
+    summary="Change a plan's actions (reason required); the new version awaits approval",
+    description="Edit an action's description, responsible department, priority or "
+    "instructions, or remove it. The changed plan is ordered, scheduled and validated exactly "
+    "like a generated one, stored as a new version (all versions are kept) and set back to "
+    "PENDING_APPROVAL for a fresh decision.",
+    responses={
+        **DECISION_RESPONSES,
+        status.HTTP_422_UNPROCESSABLE_CONTENT: {
+            "model": ErrorResponse,
+            "description": "`unknown_action` or `plan_invalid` (the changed plan fails validation)",
+        },
+    },
+)
+def modify_plan(
+    plan_id: uuid.UUID, body: ModifyRequest, user: PlanDecider, session: DbSession
+) -> PlanOut:
+    edits = [edit.model_dump() for edit in body.actions]
+    return PlanOut.model_validate(
+        service.plan_response(service.modify(session, user, plan_id, body.reason, edits))
     )

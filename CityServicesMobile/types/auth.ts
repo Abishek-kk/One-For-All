@@ -9,7 +9,7 @@ export interface LoginCredentials {
 
 export type ServerRole = 'FIELD_WORKER' | 'DEPARTMENT_ADMIN' | 'CENTRAL_ADMIN';
 
-/** Firebase tokens for the Urban ATC server. */
+/** Tokens issued by the Urban ATC server (POST /auth/login). */
 export interface ServerCredentials {
   idToken: string;
   refreshToken: string;

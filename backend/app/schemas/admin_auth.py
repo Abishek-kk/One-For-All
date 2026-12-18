@@ -1,4 +1,4 @@
-"""Responses of the administrator website's authentication endpoints. No tokens, Firebase UIDs
+"""Responses of the administrator website's authentication endpoints. No tokens
 or credentials are ever returned."""
 
 import uuid
@@ -80,7 +80,7 @@ class AdminProfileResponse(UserProfileResponse):
 class AdminLogoutRequest(BaseModel):
     revoke_all_sessions: bool = Field(
         default=False,
-        description="Also revoke the Firebase refresh tokens of this identity on every device "
+        description="Also revoke the refresh tokens of this identity on every device "
         "(needs the backend's service account). Without it, sign-out is the client discarding "
         "its tokens; the server records the event.",
     )

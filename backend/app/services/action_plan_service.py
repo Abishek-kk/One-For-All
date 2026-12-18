@@ -26,7 +26,12 @@ from typing import TYPE_CHECKING, Any
 from sqlalchemy import ColumnElement, false, func, select, true
 from sqlalchemy.orm import Session
 
-from app.core.exceptions import ConflictError, NotFoundError, UnprocessableError
+from app.core.exceptions import (
+    ConflictError,
+    NotFoundError,
+    PermissionDeniedError,
+    UnprocessableError,
+)
 from app.core.logging import get_logger
 from app.core.security import (
     AccessScope,
@@ -556,3 +561,288 @@ def history_response(
             for a in approval_rows
         ],
     }
+
+
+# ---------------------------------------------------------------- administrator decisions
+
+APPROVED_ACTION = "ACTION_PLAN_APPROVED"
+REJECTED_ACTION = "ACTION_PLAN_REJECTED"
+MODIFIED_ACTION = "ACTION_PLAN_MODIFIED"
+
+
+def _for_decision(session: Session, user: AuthenticatedUser, plan_id: uuid.UUID) -> ActionPlan:
+    """The plan, locked, after checking the caller may decide on it now.
+
+    A plan with one participating department can be decided by that department's
+    administrator; a cross-department plan needs a central administrator."""
+    ensure_permissions(user, Permission.ACTION_PLAN_DECIDE)
+    plan = session.get(ActionPlan, plan_id, with_for_update=True)
+    if plan is None or not can_see(user, plan):
+        raise NotFoundError("Action plan not found.")
+    if len(set(plan.participating_departments)) > 1 and not user.has_permission(
+        Permission.CITY_APPROVAL_WORKFLOW
+    ):
+        raise PermissionDeniedError(
+            "This plan involves several departments: a central administrator decides on it.",
+            code="central_approval_required",
+        )
+    if plan.status not in AWAITING_APPROVAL:
+        raise ConflictError(
+            f"{plan.plan_number} is {plan.status}; only a plan awaiting approval can be decided.",
+            code="plan_not_awaiting_approval",
+        )
+    return plan
+
+
+def _close_pending_review(
+    session: Session,
+    plan: ActionPlan,
+    user: AuthenticatedUser,
+    decision: ApprovalDecision,
+    comments: str | None,
+    now: datetime,
+) -> None:
+    review = session.scalars(
+        select(Approval)
+        .where(Approval.action_plan_id == plan.id, Approval.decision == ApprovalDecision.PENDING)
+        .order_by(Approval.created_at)
+    ).first()
+    if review is None:
+        review = Approval(action_plan_id=plan.id, created_at=now)
+        session.add(review)
+    review.decision = decision
+    review.reviewed_by = user.user_id
+    review.reviewed_at = max(now, review.created_at or now)
+    review.comments = comments
+
+
+def _notify_departments(
+    session: Session,
+    user: AuthenticatedUser,
+    plan: ActionPlan,
+    kind: NotificationType,
+    title: str,
+    message: str,
+) -> None:
+    department_ids = session.scalars(
+        select(Department.id).where(Department.code.in_(plan.participating_departments))
+    ).all()
+    recipients: set[uuid.UUID] = set()
+    for department_id in department_ids:
+        recipients.update(escalation.recipients(session, department_id))
+    recipients.discard(user.user_id)
+    for recipient in sorted(recipients):
+        session.add(
+            Notification(
+                recipient_id=recipient,
+                title=title[:200],
+                message=message,
+                notification_type=kind,
+                related_entity_type=EntityType.ACTION_PLAN,
+                related_entity_id=plan.id,
+            )
+        )
+
+
+def _audit(
+    session: Session,
+    user: AuthenticatedUser,
+    plan: ActionPlan,
+    action: str,
+    old: dict[str, Any],
+    new: dict[str, Any],
+    description: str,
+) -> None:
+    session.add(
+        AuditLog(
+            actor_id=user.user_id,
+            action=action,
+            entity_type=EntityType.ACTION_PLAN,
+            entity_id=plan.id,
+            old_values=old,
+            new_values=new,
+            description=description,
+        )
+    )
+
+
+def approve(
+    session: Session,
+    user: AuthenticatedUser,
+    plan_id: uuid.UUID,
+    comments: str | None = None,
+    *,
+    now: datetime | None = None,
+) -> ActionPlan:
+    """Record a human approval: who and when. The plan becomes available for tasks."""
+    plan = _for_decision(session, user, plan_id)
+    if not plan.plan_content.get("validation", {}).get("valid", True):
+        raise ConflictError(
+            "A plan that failed validation cannot be approved.", code="plan_invalid"
+        )
+    now = now or datetime.now(UTC)
+    old = {"status": str(plan.status), "version": plan.version}
+    plan.status = ActionPlanStatus.APPROVED
+    plan.approved_by = user.user_id
+    plan.approved_at = now
+    note = (comments or "").strip() or None
+    _close_pending_review(session, plan, user, ApprovalDecision.APPROVED, note, now)
+    _audit(
+        session,
+        user,
+        plan,
+        APPROVED_ACTION,
+        old,
+        {"status": str(plan.status), "version": plan.version, "comments": note},
+        f"Plan {plan.plan_number} version {plan.version} approved by an administrator",
+    )
+    _notify_departments(
+        session,
+        user,
+        plan,
+        NotificationType.PLAN_APPROVED,
+        f"Plan approved: {plan.plan_number}",
+        f"{user.full_name} approved {plan.plan_number} (version {plan.version}). Its actions "
+        "can now be assigned as tasks.",
+    )
+    session.commit()
+    session.refresh(plan)
+    return plan
+
+
+def reject(
+    session: Session,
+    user: AuthenticatedUser,
+    plan_id: uuid.UUID,
+    reason: str,
+    *,
+    now: datetime | None = None,
+) -> ActionPlan:
+    reason = reason.strip()
+    if not reason:
+        raise UnprocessableError("Give the reason for rejecting the plan.", code="reason_required")
+    plan = _for_decision(session, user, plan_id)
+    now = now or datetime.now(UTC)
+    old = {"status": str(plan.status), "version": plan.version}
+    plan.status = ActionPlanStatus.REJECTED
+    _close_pending_review(session, plan, user, ApprovalDecision.REJECTED, reason, now)
+    _audit(
+        session,
+        user,
+        plan,
+        REJECTED_ACTION,
+        old,
+        {"status": str(plan.status), "version": plan.version, "reason": reason},
+        f"Plan {plan.plan_number} rejected by an administrator",
+    )
+    _notify_departments(
+        session,
+        user,
+        plan,
+        NotificationType.PLAN_REJECTED,
+        f"Plan rejected: {plan.plan_number}",
+        f"{user.full_name} rejected {plan.plan_number}: {reason}",
+    )
+    session.commit()
+    session.refresh(plan)
+    return plan
+
+
+def modify(
+    session: Session,
+    user: AuthenticatedUser,
+    plan_id: uuid.UUID,
+    reason: str,
+    edits: Sequence[dict[str, Any]],
+    *,
+    now: datetime | None = None,
+) -> ActionPlan:
+    """Apply an administrator's edits as a new version (validated exactly like a generated
+    plan), then put it back to PENDING_APPROVAL for a fresh decision."""
+    reason = reason.strip()
+    if not reason:
+        raise UnprocessableError("Give the reason for changing the plan.", code="reason_required")
+    plan = _for_decision(session, user, plan_id)
+    now = now or datetime.now(UTC)
+    content = _deep_copy(plan.plan_content)
+    by_id = {a["action_id"]: a for a in content["actions"]}
+    unknown = [e["action_id"] for e in edits if e["action_id"] not in by_id]
+    if unknown:
+        raise UnprocessableError(f"Unknown action(s): {', '.join(unknown)}.", code="unknown_action")
+    removed: set[str] = set()
+    for edit in edits:
+        action = by_id[edit["action_id"]]
+        if edit.get("remove"):
+            removed.add(action["action_id"])
+            continue
+        changed = False
+        for field_name in ("description", "department", "priority", "instructions"):
+            value = edit.get(field_name)
+            if value is not None and value != action.get(field_name):
+                action[field_name] = value.strip() if isinstance(value, str) else value
+                changed = True
+        if changed:
+            action["source"] = "ADMINISTRATOR"
+    if removed:
+        content["actions"] = [a for a in content["actions"] if a["action_id"] not in removed]
+        for action in content["actions"]:
+            action["depends_on"] = [d for d in action.get("depends_on", []) if d not in removed]
+    try:
+        content = plan_rules.finalise(content, now)
+    except PlanInvalidError as exc:
+        raise UnprocessableError(
+            "The changed plan is not valid: " + "; ".join(exc.errors), code="plan_invalid"
+        ) from None
+
+    old = {"status": str(plan.status), "version": plan.version}
+    _close_pending_review(session, plan, user, ApprovalDecision.MODIFICATION_REQUESTED, reason, now)
+    plan.version += 1
+    plan.plan_content = content
+    plan.title = content["title"]
+    plan.participating_departments = [d["department"] for d in content["participating_departments"]]
+    plan.status = ActionPlanStatus.PENDING_APPROVAL
+    session.flush()
+    session.add(
+        ActionPlanVersion(
+            action_plan_id=plan.id,
+            version=plan.version,
+            change_type=PlanChangeType.MODIFIED,
+            content=content,
+            source_decision_id=plan.source_decision_id,
+            created_by=user.user_id,
+            reason=reason,
+        )
+    )
+    session.add(Approval(action_plan_id=plan.id, created_at=now))
+    _audit(
+        session,
+        user,
+        plan,
+        MODIFIED_ACTION,
+        old,
+        {
+            "status": str(plan.status),
+            "version": plan.version,
+            "reason": reason,
+            "edited": sorted(e["action_id"] for e in edits if not e.get("remove")),
+            "removed": sorted(removed),
+        },
+        f"Plan {plan.plan_number} modified by an administrator (version {plan.version})",
+    )
+    _notify_departments(
+        session,
+        user,
+        plan,
+        NotificationType.INSTRUCTIONS_MODIFIED,
+        f"Plan changed, awaiting approval: {plan.plan_number}",
+        f"{user.full_name} changed {plan.plan_number} (now version {plan.version}): {reason}",
+    )
+    session.commit()
+    session.refresh(plan)
+    return plan
+
+
+def _deep_copy(value: Any) -> Any:
+    import copy
+
+    return copy.deepcopy(value)

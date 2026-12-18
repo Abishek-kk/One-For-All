@@ -1,12 +1,12 @@
-"""Administrator sign-out. Firebase ID tokens are stateless, so the server cannot end one: the
-client discards its tokens. On request the server also revokes the identity's Firebase refresh
-tokens (every device), so no new ID token can be issued. Either way the sign-out is audited."""
+"""Administrator sign-out. Access tokens are stateless, so the server cannot end one: the
+client discards its tokens. On request a verifier that supports it also revokes the identity's
+refresh tokens (every device). Either way the sign-out is audited."""
 
 from typing import Protocol, runtime_checkable
 
 from sqlalchemy.orm import Session
 
-from app.auth.firebase import TokenVerifier, VerifiedToken
+from app.auth.tokens import TokenVerifier, VerifiedToken
 from app.core.exceptions import AppError
 from app.core.security import AuthenticatedUser
 from app.models import AuditLog

@@ -16,7 +16,8 @@ import type {
 import type { IncidentInput } from '@/types/reports';
 
 import { serverRequest } from './client';
-import { FirebaseAuthError, signInWithPassword } from './firebaseAuth';
+import { AuthRejectedError, signInWithPassword } from './serverAuth';
+import { serverTasks } from './serverTasks';
 
 /** A Gemini call plus the spatial analysis can take a while. */
 const ANALYSIS_TIMEOUT_MS = 60_000;
@@ -36,9 +37,9 @@ interface UserProfile {
 async function signIn({ employeeId, password }: LoginCredentials): Promise<LoginResult> {
   let credentials;
   try {
-    credentials = await signInWithPassword(employeeId.trim().toLowerCase(), password);
+    credentials = await signInWithPassword(employeeId.trim(), password);
   } catch (error) {
-    if (error instanceof FirebaseAuthError) return { ok: false, message: error.message };
+    if (error instanceof AuthRejectedError) return { ok: false, message: error.message };
     throw error;
   }
   let profile: UserProfile;
@@ -154,5 +155,6 @@ export function withServer(
       },
     },
     intelligence: serverIntelligence,
+    tasks: serverTasks,
   };
 }

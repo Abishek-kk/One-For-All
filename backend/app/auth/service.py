@@ -1,19 +1,21 @@
-"""Map a verified Firebase identity to the Urban ATC user in PostgreSQL.
+"""Sign-in (email or employee ID + password) and mapping a verified token to the Urban ATC
+user in PostgreSQL.
 
 No endpoint creates users from a sign-in: accounts, roles and departments are provisioned by a
-CENTRAL_ADMIN (see `ensure_can_assign_role`) or a trusted script. A provisioned account is
-linked to its Firebase identity either by setting `firebase_uid` when provisioning, or on the
-first sign-in whose Firebase email is verified and equals the account's email.
+CENTRAL_ADMIN (see `ensure_can_assign_role`) or a trusted script (`python -m app.auth.demo_users`).
+Tokens issued by this server carry the user's ID. `firebase_uid` is a legacy external-identity
+column kept for older data; it is no longer needed to sign in.
 """
 
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
-from app.auth.firebase import VerifiedToken
-from app.core.exceptions import NotFoundError, PermissionDeniedError
+from app.auth.passwords import verify_password
+from app.auth.tokens import VerifiedToken
+from app.core.exceptions import AuthenticationError, NotFoundError, PermissionDeniedError
 from app.core.logging import get_logger
 from app.core.security import AuthenticatedUser
 from app.models import AuditLog, User
@@ -89,9 +91,12 @@ def to_authenticated_user(user: User) -> AuthenticatedUser:
 
 def authenticate(session: Session, token: VerifiedToken) -> AuthenticatedUser:
     """The application user behind a verified token. Raises 403 when there is none."""
-    user = find_user_by_firebase_uid(session, token.uid)
-    if user is None:
-        user = _link_by_verified_email(session, token)
+    if token.user_id is not None:
+        user = _load(session, User.id == token.user_id)
+    else:
+        user = find_user_by_firebase_uid(session, token.uid)
+        if user is None:
+            user = _link_by_verified_email(session, token)
     if user is None:
         logger.info("Sign-in without a provisioned account")
         raise PermissionDeniedError(
@@ -99,6 +104,25 @@ def authenticate(session: Session, token: VerifiedToken) -> AuthenticatedUser:
             code="account_not_provisioned",
         )
     return to_authenticated_user(user)
+
+
+def check_password(session: Session, identifier: str, password: str) -> User:
+    """The account for an email or employee ID and password. One message for every failure,
+    so the response does not reveal which accounts exist."""
+    key = identifier.strip()
+    user = session.scalars(
+        select(User).where(
+            or_(User.email == key.lower(), func.lower(User.employee_id) == key.lower())
+        )
+    ).one_or_none()
+    if user is None or not verify_password(password, user.password_hash):
+        logger.info("Sign-in rejected")
+        raise AuthenticationError(
+            "Email, employee ID or password is incorrect.", code="invalid_credentials"
+        )
+    if not user.is_active:
+        raise PermissionDeniedError("This account is inactive.", code="account_inactive")
+    return user
 
 
 def get_profile(session: Session, user_id: uuid.UUID) -> User:

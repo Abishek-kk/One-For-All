@@ -19,7 +19,7 @@ Management. The mobile technician app lives in [`../CityServicesMobile`](../City
 | Database            | PostgreSQL 16 + PostGIS 3.4 (Docker), SQLAlchemy 2.x (sync), Psycopg 3 |
 | Spatial             | GeoAlchemy2 (PostGIS column types), Shapely (GeoJSON conversion) |
 | Migrations          | Alembic                                                       |
-| Firebase foundation | Firebase Admin SDK (installed, not initialised)               |
+| Authentication      | Server-issued JWT (PyJWT, HS256) + scrypt password hashes     |
 | Quality             | Pytest, HTTPX (test client), Ruff (lint and format)           |
 
 ## Architecture
@@ -82,7 +82,7 @@ backend/
 │   │   ├── sources.py           Data source labels, visibility and reliability rules
 │   │   └── cli.py               python -m app.gis.cli ...
 │   ├── auth/
-│   │   ├── firebase.py          Firebase Admin ID token verification (initialised once, lazily)
+│   │   ├── tokens.py            Server-issued access/refresh tokens (HS256, SECRET_KEY)
 │   │   ├── service.py           Verified identity -> PostgreSQL user (and first-sign-in linking)
 │   │   ├── dependencies.py      Bearer token, CurrentUser, require_permissions, require_roles
 │   │   └── schemas.py           Responses of the auth endpoints
@@ -126,7 +126,7 @@ backend/
 │   ├── test_models.py           No database needed: model structure
 │   ├── test_schemas.py          No database needed: validation and serialization
 │   ├── test_migrations.py       No database needed: migrations rendered offline vs models
-│   ├── test_auth.py             No database needed: tokens (Firebase mocked), auth endpoints
+│   ├── test_auth.py             No database needed: server tokens, passwords, auth endpoints
 │   ├── test_permissions.py      No database needed: permission matrix, isolation, role rules
 │   └── integration/             Needs PostgreSQL + PostGIS (reported NOT EXECUTED without it)
 ├── docker-compose.yml           PostgreSQL 16 + PostGIS 3.4
@@ -242,9 +242,6 @@ and the readiness check reports the database as `not_configured`.
 | `DATABASE_POOL_TIMEOUT`    | `30`                    | Seconds to wait for a free pooled connection                |
 | `DATABASE_POOL_RECYCLE`    | `1800`                  | Seconds before a connection is replaced                     |
 | `DATABASE_CONNECT_TIMEOUT` | `5`                     | Seconds to wait when opening a connection                   |
-| `FIREBASE_PROJECT_ID`      | empty                   | Firebase project whose ID tokens are accepted               |
-| `FIREBASE_CREDENTIALS_PATH`| empty                   | Service account JSON path (outside the repo, never committed)|
-| `FIREBASE_CHECK_REVOKED`   | `false`                 | Also reject revoked tokens; needs the service account       |
 | `LOG_LEVEL`                | `INFO`                  | `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`             |
 
 `DATABASE_URL` must use the `postgresql+psycopg://` driver (a plain `postgresql://` URL is
@@ -438,83 +435,58 @@ verifications ─> any record via (reference_type, reference_id)   (checked by s
 
 ## Authentication and access control
 
-Firebase Authentication proves **who** the caller is. PostgreSQL decides **what** they may do.
-There is no username/password endpoint and no password is stored in the backend.
+The server signs users in itself (no external identity provider). PostgreSQL decides **what**
+they may do.
 
 ```
-mobile app ──sign in──> Firebase Auth ──ID token──> mobile app
-mobile app ──Authorization: Bearer <ID token>──> FastAPI
-FastAPI: verify token (Firebase Admin SDK: signature, expiry, audience = this project)
-      -> firebase_uid -> users row (PostgreSQL) -> active? -> role + department -> permissions
+client ──POST /api/v1/auth/login {identifier: email or employee ID, password}──> FastAPI
+FastAPI: users row (PostgreSQL) -> scrypt password check -> active?
+      -> {id_token (1 h), refresh_token (30 days)}   HS256 JWTs signed with SECRET_KEY
+client ──Authorization: Bearer <id_token>──> FastAPI
+FastAPI: verify signature + expiry -> user id -> users row -> role + department -> permissions
+client ──POST /api/v1/auth/refresh {refresh_token}──> new tokens
 ```
 
 Role and department are **always** read from the `users` row. A role or department sent by the
-client (body, query, header) or carried as a custom claim in the token is ignored.
+client (body, query, header) or carried as a claim in the token is ignored. Passwords are stored
+only as salted scrypt hashes (`users.password_hash`, see `app/auth/passwords.py`). Changing
+`SECRET_KEY` signs everyone out.
 
-### 1. Firebase project setup
+### Demo accounts (prototype)
 
-1. Create a project at https://console.firebase.google.com (or use the existing one).
-2. **Authentication > Sign-in method**: enable *Email/Password* (or the provider the app uses).
-3. **Authentication > Users**: add each staff member, or let the app create them. Self sign-up
-   gives a Firebase identity only, never an Urban ATC account (see 3).
-4. **Project settings > General**: copy the *Project ID* into `FIREBASE_PROJECT_ID`.
+After `alembic upgrade head`:
 
-### 2. Service account (backend only)
-
-Verifying ID tokens needs only `FIREBASE_PROJECT_ID`. A service account is needed for
-`FIREBASE_CHECK_REVOKED=true` and for later admin features.
-
-1. **Project settings > Service accounts > Generate new private key** downloads a JSON file.
-2. Store it **outside this repository** (or in `backend/secrets/`, which is git-ignored) and set
-   `FIREBASE_CREDENTIALS_PATH` to its absolute path.
-3. Never commit it, paste it into chat or tickets, or ship it in the mobile app. `.gitignore`
-   blocks `*service-account*.json`, `firebase-adminsdk*.json`, `*-credentials.json` and
-   `secrets/`.
-
-```dotenv
-FIREBASE_PROJECT_ID=urban-atc-12345
-FIREBASE_CREDENTIALS_PATH=C:/secure/urban-atc-firebase-adminsdk.json
-FIREBASE_CHECK_REVOKED=false
+```bash
+python -m app.auth.demo_users                       # creates/resets 9 accounts, password UrbanATC@2026
+python -m app.auth.demo_users --password Secret123  # another password
+python -m app.auth.demo_users --set-password water.worker@urbanatc.demo --password Secret123
 ```
 
-The Firebase Admin SDK is initialised once, on the first authenticated request. With no Firebase
-settings, or an unreadable credentials file, the API still starts; protected endpoints answer
-`503 authentication_not_configured` (fail closed) and the startup log says why.
+| Role             | Email                          | Employee ID |
+|------------------|--------------------------------|-------------|
+| CENTRAL_ADMIN    | central.admin@urbanatc.demo    | CA-0001     |
+| DEPARTMENT_ADMIN | water.admin@urbanatc.demo      | WM-ADMIN    |
+| DEPARTMENT_ADMIN | roads.admin@urbanatc.demo      | RT-ADMIN    |
+| DEPARTMENT_ADMIN | power.admin@urbanatc.demo      | EL-ADMIN    |
+| DEPARTMENT_ADMIN | waste.admin@urbanatc.demo      | WS-ADMIN    |
+| FIELD_WORKER     | water.worker@urbanatc.demo     | WM-1001     |
+| FIELD_WORKER     | roads.worker@urbanatc.demo     | RT-1001     |
+| FIELD_WORKER     | power.worker@urbanatc.demo     | EL-1001     |
+| FIELD_WORKER     | waste.worker@urbanatc.demo     | WS-1001     |
 
-### 3. Accounts and roles (provisioning)
+The admin website accepts the two admin roles; the mobile app is for field workers.
 
-A sign-in is accepted only for a **provisioned** `users` row: active, with a role (and a
-department, except central administrators). Nobody can register or pick their own role.
+### Accounts and roles (provisioning)
+
+A sign-in is accepted only for a **provisioned** `users` row with a password: active, with a role
+(and a department, except central administrators). Nobody can register or pick their own role.
 
 * A CENTRAL_ADMIN (or a trusted script with database access) creates the row and its role.
   Role changes go through `ensure_can_assign_role`: only CENTRAL_ADMIN may assign roles, and no
   one may change their own role or department.
-* Linking: set `users.firebase_uid` to the Firebase UID, or let the first sign-in link it. That
-  happens only when the token's email is **verified by Firebase**, equals the row's email, and
-  the row has no `firebase_uid` yet; the link is written to `audit_logs`
-  (`FIREBASE_IDENTITY_LINKED`). `firebase_uid` and `email` are unique, so one identity can never
-  map to two users.
 * Deactivate with `users.is_active = false` (or deactivate the department). The next request is
-  rejected with `403 account_inactive`; no token revocation is needed.
-
-### 4. Frontend: getting and sending the ID token
-
-```ts
-import { getAuth, signInWithEmailAndPassword } from 'firebase/auth';
-
-const auth = getAuth(app);
-await signInWithEmailAndPassword(auth, email, password);           // Firebase, not our API
-const idToken = await auth.currentUser!.getIdToken();              // refreshed automatically
-
-const res = await fetch(`${API_URL}/api/v1/auth/me`, {
-  headers: { Authorization: `Bearer ${idToken}` },
-});
-```
-
-ID tokens expire after one hour. Call `getIdToken()` before each request (it refreshes when
-needed) and, on `401 token_expired`, call `getIdToken(true)` and retry once. The mobile app
-currently signs in against its mock API with an employee ID; switching it to Firebase is a
-frontend change outside this phase.
+  rejected with `403 account_inactive`.
+* `users.firebase_uid` is a legacy column from the earlier Firebase sign-in; it is no longer used.
 
 ### Roles and permissions
 
@@ -591,7 +563,7 @@ def decide(
 
 ### Authentication endpoints
 
-All need `Authorization: Bearer <Firebase ID token>`.
+All need `Authorization: Bearer <access token>` (from `POST /auth/login`).
 
 | Endpoint                      | Returns                                                        |
 | ----------------------------- | -------------------------------------------------------------- |
@@ -603,21 +575,21 @@ All need `Authorization: Bearer <Firebase ID token>`.
 | ------ | ---------------------------------------------- | --------------------------------------------- |
 | 401    | `not_authenticated`                            | No `Authorization: Bearer` header             |
 | 401    | `invalid_token`, `token_expired`, `token_revoked`, `account_disabled` | Token fails verification |
-| 403    | `account_not_provisioned`                      | Valid Firebase sign-in, no Urban ATC account  |
+| 403    | `account_not_provisioned`                      | Valid token, but no Urban ATC account          |
 | 403    | `account_inactive`                             | User or department deactivated                |
 | 403    | `forbidden`, `self_role_change`                | Authenticated but not permitted               |
-| 503    | `authentication_not_configured`, `authentication_unavailable` | Firebase not set up / keys unreachable |
+| 503    | `authentication_not_configured`, `authentication_unavailable` | Token verifier not available         |
 
 ```bash
 curl -H "Authorization: Bearer $ID_TOKEN" http://127.0.0.1:8000/api/v1/auth/me
 ```
 
-Tokens, service account contents and Firebase error messages are never logged or returned;
+Tokens and passwords are never logged or returned;
 rejections are logged by kind only (for example `reason=expired`).
 
 ## Incident and planned-work APIs
 
-All endpoints need `Authorization: Bearer <Firebase ID token>`. The reporter or submitter,
+All endpoints need `Authorization: Bearer <access token>` (from `POST /auth/login`). The reporter or submitter,
 status, number (`INC-000123`, `PW-000123`) and timestamps are set by the server; the request
 cannot set them (unknown fields are rejected).
 
@@ -748,7 +720,7 @@ ignored. The report:
 
 ### GIS endpoints
 
-All need a Firebase ID token. Import is CENTRAL_ADMIN only.
+All need an access token. Import is CENTRAL_ADMIN only.
 
 | Endpoint | Returns |
 | --- | --- |
@@ -794,7 +766,7 @@ features with `properties.simulated === true` as "Sample data".
 ## Shared urban state and dependency graph
 
 Read-only views built from the existing tables on every request; nothing is copied into a
-second store. Every endpoint needs a Firebase ID token and returns only what the caller may see
+second store. Every endpoint needs an access token and returns only what the caller may see
 anyway: assets = public map data + own department (central admins: all); incidents and planned
 works = own submissions (field workers) / own department (department admins) / all (central).
 
@@ -1559,9 +1531,8 @@ Tests in `tests/integration/` need PostgreSQL + PostGIS. They connect to the ser
 data is never touched. The database user needs the `CREATEDB` privilege (the Docker Compose user
 has it).
 
-Authentication tests **mock Firebase** (`tests/auth_helpers.FakeTokenVerifier`): they test how
-the API handles verified, invalid and expired tokens, not real Firebase tokens. Checking a real
-token needs a Firebase project and a signed-in user; see "Authentication and access control".
+Authentication tests use real server-issued tokens (`tests/test_auth.py`) and, where only the
+API's reaction matters, a fake verifier (`tests/auth_helpers.FakeTokenVerifier`).
 
 Without a reachable server they are skipped and listed as **NOT EXECUTED** in the summary, so
 `pytest` still runs on machines without Docker. To run only them, and fail instead of skipping:

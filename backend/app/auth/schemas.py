@@ -1,4 +1,4 @@
-"""Responses of the authentication endpoints. No tokens, Firebase UIDs or credentials."""
+"""Responses of the authentication endpoints. No tokens or credentials."""
 
 import uuid
 from datetime import datetime

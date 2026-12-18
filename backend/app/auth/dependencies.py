@@ -19,7 +19,7 @@ from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.auth import service
-from app.auth.firebase import InvalidTokenError, TokenVerifier, VerifiedToken
+from app.auth.tokens import InvalidTokenError, TokenVerifier, VerifiedToken
 from app.core.exceptions import AuthenticationError, AuthNotConfiguredError
 from app.core.logging import get_logger
 from app.core.security import (
@@ -39,8 +39,8 @@ logger = get_logger(__name__)
 # auto_error=False: missing or non-Bearer credentials get the API's own 401 body.
 bearer_scheme = HTTPBearer(
     auto_error=False,
-    scheme_name="FirebaseIdToken",
-    description="A Firebase Authentication ID token: `Authorization: Bearer <token>`.",
+    scheme_name="AccessToken",
+    description="An access token from `POST /api/v1/auth/login`: `Authorization: Bearer <token>`.",
 )
 
 _TOKEN_ERRORS = {

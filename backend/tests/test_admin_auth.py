@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 
 from app.auth import service as auth_service
 from app.auth.dependencies import get_current_user
-from app.auth.firebase import VerifiedToken
+from app.auth.tokens import VerifiedToken
 from app.core.exceptions import PermissionDeniedError
 from app.core.security import (
     AdminRole,

@@ -4,10 +4,10 @@
  *
  * Without server settings everything is backed by an on-device mock
  * (services/mock/mockApi.ts) and AI analysis reports that it is unavailable.
- * With EXPO_PUBLIC_API_URL and EXPO_PUBLIC_FIREBASE_API_KEY set
+ * With EXPO_PUBLIC_API_URL set
  * (services/server/config.ts), sign-in, incident reports and incident
- * intelligence use the Urban ATC FastAPI server; tasks, verification, plans,
- * notifications and history stay on-device until the server offers them.
+ * intelligence and field tasks (assigned on the website) use the Urban ATC FastAPI server;
+ * verification, plans, notifications and history stay on-device until the server offers them.
  */
 import type { LoginCredentials, LoginResult } from '@/types/auth';
 import type { DashboardSummary } from '@/types/dashboard';

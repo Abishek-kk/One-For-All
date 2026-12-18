@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 
 import { ApiError } from '@/api/apiError';
 import { credentialStore } from '@/api/credentials';
-import { FirebaseAuthError, signInWithPassword } from '@/api/firebaseAuth';
+import { AuthRejectedError, signInWithPassword } from '@/api/serverAuth';
 import { demoAdmin } from '@/demo/demoData';
 
 import { AuthContext } from './AuthContext';
@@ -71,9 +71,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signIn = useCallback(async (email: string, password: string): Promise<SignInResult> => {
     let credentials;
     try {
-      credentials = await signInWithPassword(email.trim().toLowerCase(), password);
+      credentials = await signInWithPassword(email.trim(), password);
     } catch (error) {
-      if (error instanceof FirebaseAuthError || error instanceof ApiError) {
+      if (error instanceof AuthRejectedError || error instanceof ApiError) {
         return { ok: false, message: error.message };
       }
       throw error;

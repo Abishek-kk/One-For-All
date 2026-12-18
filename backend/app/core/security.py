@@ -1,7 +1,7 @@
 """Authorization policy: who may do what, and on which records.
 
 Everything here works on `AuthenticatedUser`, which is built from the PostgreSQL user row after
-the Firebase ID token has been verified. Role and department are never taken from the client
+the access token has been verified. Role and department are never taken from the client
 or from token claims.
 
 Two checks apply to every protected operation:

@@ -32,10 +32,10 @@ class Role(TimestampMixin, Base):
 
 
 class User(TimestampMixin, Base):
-    """A person using Urban ATC. No credentials are stored here: Firebase Authentication proves
-    identity and `firebase_uid` links that identity to this row. Role and department are read
-    from here, never from the client or token claims. Deactivate users (is_active) instead of
-    deleting them, so their reports, decisions and audit history stay attributable."""
+    """A person using Urban ATC. Signs in with email or employee ID and a password, whose scrypt
+    hash is stored in `password_hash`; the server then issues its own tokens. Role and department
+    are read from here, never from the client or token claims. Deactivate users (is_active)
+    instead of deleting them, so their reports, decisions and audit history stay attributable."""
 
     __tablename__ = "users"
     __table_args__ = (
@@ -55,10 +55,11 @@ class User(TimestampMixin, Base):
     full_name: Mapped[str] = mapped_column(String(150))
     # Stored lower-case so the unique constraint is case-insensitive.
     email: Mapped[str] = mapped_column(String(254), unique=True)
-    # Firebase Authentication UID. Null until the account is linked: by an administrator, or
-    # on the first sign-in whose Firebase email is verified and matches `email`.
+    # Legacy external identity (no longer used to sign in).
     firebase_uid: Mapped[str | None] = mapped_column(String(128), unique=True)
     phone_number: Mapped[str | None] = mapped_column(String(20))
+    # scrypt hash (app.auth.passwords). Null: the account cannot sign in yet.
+    password_hash: Mapped[str | None] = mapped_column(String(255))
     # Null for central administrators, who work across departments.
     department_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("departments.id", ondelete="RESTRICT"), index=True

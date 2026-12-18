@@ -1,5 +1,5 @@
 /**
- * Authenticated requests to the Urban ATC server. Sends the Firebase ID token, refreshes it
+ * Authenticated requests to the Urban ATC server. Sends the server-issued access token, refreshes it
  * shortly before it expires, and retries once on `401 token_expired`, as the backend README
  * asks. Server errors become ApiError carrying the server's own message and code.
  */
@@ -7,7 +7,7 @@ import { config } from '@/config';
 
 import { ApiError, type ApiErrorCode } from './apiError';
 import { credentialStore } from './credentials';
-import { FirebaseAuthError, refreshIdToken, type Credentials } from './firebaseAuth';
+import { AuthRejectedError, refreshIdToken, type Credentials } from './serverAuth';
 
 const DEFAULT_TIMEOUT_MS = 20_000;
 const REFRESH_MARGIN_MS = 60_000;
@@ -24,7 +24,7 @@ async function idToken(forceRefresh = false): Promise<string> {
       return next;
     })
     .catch((error: unknown) => {
-      if (error instanceof FirebaseAuthError) {
+      if (error instanceof AuthRejectedError) {
         credentialStore.set(null); // the auth provider signs out
         throw new ApiError('unauthorized', error.message, 401);
       }

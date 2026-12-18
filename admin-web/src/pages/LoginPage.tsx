@@ -22,12 +22,7 @@ const schema = z.object({
     .superRefine((value, ctx) => {
       if (value.includes('@')) {
         if (!z.email().safeParse(value).success) ctx.addIssue({ code: 'custom', message: 'Enter a valid work email, e.g. name@department.gov.' });
-      } else if (EMPLOYEE_ID.test(value)) {
-        ctx.addIssue({
-          code: 'custom',
-          message: 'Sign-in by employee ID is not available on the Urban ATC server yet. Use the work email on your account.',
-        });
-      } else {
+      } else if (!EMPLOYEE_ID.test(value)) {
         ctx.addIssue({ code: 'custom', message: 'Enter a work email (name@…) or an employee ID such as WM-10482.' });
       }
     }),
@@ -196,8 +191,7 @@ export function LoginPage() {
             <div className="mt-6 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
               <p className="font-medium">Sign-in is not configured</p>
               <p className="mt-1 text-xs leading-5">
-                Set <code className="font-mono">VITE_FIREBASE_API_KEY</code> in <code className="font-mono">admin-web/.env.local</code> and restart the
-                dev server to sign in against the Urban ATC server.
+                Start the Urban ATC backend (port 8000) and reload this page.
               </p>
             </div>
           )}

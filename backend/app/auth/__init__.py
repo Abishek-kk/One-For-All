@@ -1,4 +1,4 @@
-"""Authentication (Firebase ID tokens) and the dependencies that enforce authorization."""
+"""Authentication (server-issued tokens) and the dependencies that enforce authorization."""
 
 from app.auth.dependencies import (
     AdminUser,
@@ -11,7 +11,7 @@ from app.auth.dependencies import (
     require_permissions,
     require_roles,
 )
-from app.auth.firebase import VerifiedToken, build_token_verifier
+from app.auth.tokens import VerifiedToken, build_token_verifier
 
 __all__ = [
     "AdminUser",

@@ -217,3 +217,57 @@ export interface ReadinessResponse {
   status: 'ready' | 'not_ready';
   checks: { database: 'ok' | 'unavailable' | 'not_configured' };
 }
+
+// ------------------------------------------------------------------ tasks (GET /tasks …)
+
+export type TaskStatus = 'ASSIGNED' | 'ACCEPTED' | 'IN_PROGRESS' | 'BLOCKED' | 'COMPLETED' | 'CANCELLED';
+export type TaskPriority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
+export type TaskUpdateType = 'PROGRESS' | 'OBSTACLE' | 'ASSISTANCE_REQUEST' | 'STATUS_CHANGE' | 'NOTE';
+
+export interface PersonRef {
+  id: string;
+  full_name: string;
+  employee_id: string;
+}
+
+export interface FieldTask {
+  id: string;
+  title: string;
+  description: string;
+  status: TaskStatus;
+  priority: TaskPriority;
+  progress: number;
+  department: DepartmentCode;
+  assignee: PersonRef;
+  action_plan_id: string | null;
+  plan_number: string | null;
+  plan_action_id: string | null;
+  subject_reference: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  location_description: string | null;
+  due_at: string | null;
+  assigned_at: string;
+  started_at: string | null;
+  completed_at: string | null;
+  updated_at: string;
+  last_update: string | null;
+}
+
+export interface TaskUpdate {
+  id: string;
+  update_type: TaskUpdateType;
+  note: string;
+  progress: number | null;
+  detail: string | null;
+  author: PersonRef;
+  created_at: string;
+}
+
+export interface FieldWorker {
+  id: string;
+  full_name: string;
+  employee_id: string;
+  department: DepartmentCode;
+  open_tasks: number;
+}

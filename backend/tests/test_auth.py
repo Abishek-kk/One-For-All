@@ -1,26 +1,25 @@
-"""Authentication without a database. Firebase is MOCKED throughout: these tests prove how the
-API reacts to verification results, not that real Firebase tokens verify."""
+"""Authentication without a database: server-issued tokens, password hashing, and how the API
+reacts to verification results (a fake verifier stands in where noted)."""
 
 import logging
-from pathlib import Path
+import uuid
+from datetime import timedelta
 
-import firebase_admin
+import jwt
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from firebase_admin import auth as firebase_auth
 
-from app.auth import firebase as firebase_module
+from app.auth import tokens as tokens_module
 from app.auth.dependencies import get_current_user
-from app.auth.firebase import (
-    FirebaseTokenVerifier,
+from app.auth.passwords import hash_password, verify_password
+from app.auth.tokens import (
     InvalidTokenError,
+    LocalTokenVerifier,
     VerifiedToken,
     build_token_verifier,
 )
-from app.core.exceptions import AuthNotConfiguredError, AuthProviderUnavailableError
 from app.core.security import Permission
-from app.main import create_app
 from app.models.enums import RoleCode
 from tests.auth_helpers import WATER_ID, FakeTokenVerifier, make_user
 from tests.conftest import make_settings
@@ -93,12 +92,12 @@ def test_revoked_token_is_401(auth_client: TestClient) -> None:
     assert response.json()["error"]["code"] == "token_revoked"
 
 
-def test_unconfigured_firebase_is_503_not_a_crash(client: TestClient) -> None:
-    assert client.app.state.token_verifier is None  # type: ignore[attr-defined]
+def test_garbage_token_is_401_with_the_real_verifier(client: TestClient) -> None:
+    assert isinstance(client.app.state.token_verifier, LocalTokenVerifier)  # type: ignore[attr-defined]
     assert client.get("/api/v1/health").status_code == 200
     response = client.get("/api/v1/auth/me", headers={"Authorization": "Bearer anything"})
-    assert response.status_code == 503
-    assert response.json()["error"]["code"] == "authentication_not_configured"
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "invalid_token"
 
 
 def test_valid_token_without_database_is_503(auth_client: TestClient) -> None:
@@ -179,151 +178,136 @@ def test_client_supplied_role_is_ignored(auth_app: FastAPI) -> None:
     assert Permission.USER_MANAGE not in body["permissions"]
 
 
-def test_no_password_login_endpoint(auth_client: TestClient) -> None:
+def test_login_and_refresh_exist_but_no_self_registration(auth_client: TestClient) -> None:
     paths = auth_client.get("/openapi.json").json()["paths"]
-    assert not [p for p in paths if "login" in p or "token" in p or "register" in p]
-    for path in ("/api/v1/auth/login", "/api/v1/auth/register", "/api/v1/users"):
+    assert "/api/v1/auth/login" in paths
+    assert "/api/v1/auth/refresh" in paths
+    assert not [p for p in paths if "register" in p]
+    for path in ("/api/v1/auth/register", "/api/v1/users"):
         assert auth_client.post(path, json={}).status_code in (404, 405)
 
 
-# ------------------------------------------------------------- FirebaseTokenVerifier
+# ------------------------------------------------------------- server-issued tokens
 
 
-@pytest.fixture
-def fake_firebase_app(monkeypatch: pytest.MonkeyPatch) -> list[object]:
-    """Replaces firebase_admin app setup; records each initialize_app call."""
-    calls: list[object] = []
-
-    def get_app(name: str) -> object:
-        raise ValueError(name)
-
-    def initialize_app(credential: object, options: object, name: str) -> object:
-        calls.append((credential, options, name))
-        return object()
-
-    monkeypatch.setattr(firebase_admin, "get_app", get_app)
-    monkeypatch.setattr(firebase_admin, "initialize_app", initialize_app)
-    return calls
+SECRET = "test-secret-" + "x" * 40
 
 
-def _verifier_returning(
-    monkeypatch: pytest.MonkeyPatch, result: dict[str, object] | Exception
-) -> FirebaseTokenVerifier:
-    def verify_id_token(token: str, app: object, check_revoked: bool) -> dict[str, object]:
-        if isinstance(result, Exception):
-            raise result
-        return result
-
-    monkeypatch.setattr(firebase_auth, "verify_id_token", verify_id_token)
-    return FirebaseTokenVerifier(project_id="urban-atc-test", credentials_path=None)
+def test_issued_access_token_verifies() -> None:
+    verifier = LocalTokenVerifier(SECRET)
+    user_id = uuid.uuid4()
+    issued = verifier.issue(user_id, "a@city.gov.in")
+    token = verifier.verify(issued.access_token)
+    assert token.user_id == user_id
+    assert token.email == "a@city.gov.in"
+    assert token.expires_at == issued.expires_at.replace(microsecond=0)
 
 
-@pytest.mark.parametrize(
-    ("error", "reason"),
-    [
-        (firebase_auth.ExpiredIdTokenError("expired", None), "expired"),
-        (firebase_auth.RevokedIdTokenError("revoked"), "revoked"),
-        (firebase_auth.UserDisabledError("disabled"), "disabled"),
-        (firebase_auth.InvalidIdTokenError("bad signature"), "invalid"),
-        (ValueError("not a jwt"), "invalid"),
-    ],
-)
-def test_firebase_errors_map_to_reasons(
-    monkeypatch: pytest.MonkeyPatch,
-    fake_firebase_app: list[object],
-    error: Exception,
-    reason: str,
-) -> None:
-    verifier = _verifier_returning(monkeypatch, error)
+def test_refresh_token_is_not_an_access_token() -> None:
+    verifier = LocalTokenVerifier(SECRET)
+    issued = verifier.issue(uuid.uuid4(), "a@city.gov.in")
     with pytest.raises(InvalidTokenError) as caught:
-        verifier.verify("token")
-    assert caught.value.reason == reason
-    assert caught.value.__cause__ is None
+        verifier.verify(issued.refresh_token)
+    assert caught.value.reason == "invalid"
+    assert verifier.verify_refresh(issued.refresh_token).user_id is not None
+    with pytest.raises(InvalidTokenError):
+        verifier.verify_refresh(issued.access_token)
 
 
-def test_key_fetch_failure_is_503(
-    monkeypatch: pytest.MonkeyPatch, fake_firebase_app: list[object]
-) -> None:
-    verifier = _verifier_returning(monkeypatch, firebase_auth.CertificateFetchError("down", None))
-    with pytest.raises(AuthProviderUnavailableError):
-        verifier.verify("token")
+def test_token_signed_with_another_key_is_rejected() -> None:
+    issued = LocalTokenVerifier("another-" + "y" * 40).issue(uuid.uuid4(), "a@city.gov.in")
+    with pytest.raises(InvalidTokenError) as caught:
+        LocalTokenVerifier(SECRET).verify(issued.access_token)
+    assert caught.value.reason == "invalid"
 
 
-def test_only_uid_and_email_are_taken_from_the_token(
-    monkeypatch: pytest.MonkeyPatch, fake_firebase_app: list[object]
-) -> None:
-    claims = {
-        "uid": "abc123",
-        "email": "a@city.gov.in",
-        "email_verified": True,
-        "role": "CENTRAL_ADMIN",
-        "department_id": "x",
-    }
-    result = _verifier_returning(monkeypatch, claims).verify("token")
-    assert result == VerifiedToken(uid="abc123", email="a@city.gov.in", email_verified=True)
+def test_expired_token_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(tokens_module, "ACCESS_TOKEN_TTL", timedelta(seconds=-5))
+    verifier = LocalTokenVerifier(SECRET)
+    issued = verifier.issue(uuid.uuid4(), "a@city.gov.in")
+    with pytest.raises(InvalidTokenError) as caught:
+        verifier.verify(issued.access_token)
+    assert caught.value.reason == "expired"
 
 
-def test_unverified_email_flag_is_false(
-    monkeypatch: pytest.MonkeyPatch, fake_firebase_app: list[object]
-) -> None:
-    claims = {"uid": "abc", "email": "a@city.gov.in", "email_verified": "true"}
-    assert _verifier_returning(monkeypatch, claims).verify("t").email_verified is False
-
-
-def test_firebase_initialises_once(
-    monkeypatch: pytest.MonkeyPatch, fake_firebase_app: list[object]
-) -> None:
-    verifier = _verifier_returning(monkeypatch, {"uid": "abc"})
-    for _ in range(3):
-        verifier.verify("token")
-    assert fake_firebase_app == [
-        (None, {"projectId": "urban-atc-test"}, firebase_module.FIREBASE_APP_NAME)
-    ]
-
-
-def test_missing_credentials_file_fails_closed(
-    tmp_path: Path, fake_firebase_app: list[object]
-) -> None:
-    verifier = FirebaseTokenVerifier(
-        project_id=None, credentials_path=tmp_path / "missing-service-account.json"
+def test_role_claims_in_a_token_are_ignored() -> None:
+    forged = jwt.encode(
+        {
+            "iss": "urban-atc",
+            "sub": str(uuid.uuid4()),
+            "typ": "access",
+            "exp": 9999999999,
+            "role": "CENTRAL_ADMIN",
+        },
+        SECRET,
+        algorithm="HS256",
     )
-    with pytest.raises(AuthNotConfiguredError):
-        verifier.verify("token")
-    assert fake_firebase_app == []
+    token = LocalTokenVerifier(SECRET).verify(forged)
+    assert not hasattr(token, "role")
 
 
-def test_app_starts_with_missing_credentials_file(tmp_path: Path) -> None:
-    app = create_app(make_settings(FIREBASE_CREDENTIALS_PATH=str(tmp_path / "nope.json")))
-    with TestClient(app) as client:
-        assert client.get("/api/v1/health").status_code == 200
+def test_build_token_verifier_uses_secret_key() -> None:
+    assert isinstance(build_token_verifier(make_settings()), LocalTokenVerifier)
 
 
-def test_build_token_verifier() -> None:
-    assert build_token_verifier(make_settings()) is None
-    assert build_token_verifier(make_settings(FIREBASE_PROJECT_ID="  ")) is None
-    assert isinstance(
-        build_token_verifier(make_settings(FIREBASE_PROJECT_ID="urban-atc")),
-        FirebaseTokenVerifier,
-    )
+def test_password_hashing() -> None:
+    stored = hash_password("correct horse")
+    assert stored.startswith("scrypt$")
+    assert "correct horse" not in stored
+    assert verify_password("correct horse", stored)
+    assert not verify_password("wrong", stored)
+    assert not verify_password("anything", None)
+    assert not verify_password("anything", "garbage")
+    assert hash_password("same") != hash_password("same")  # salted
 
 
-def test_revocation_check_needs_service_account() -> None:
-    with pytest.raises(ValueError, match="FIREBASE_CREDENTIALS_PATH"):
-        make_settings(FIREBASE_PROJECT_ID="urban-atc", FIREBASE_CHECK_REVOKED=True)
+def test_login_without_database_is_503(client: TestClient) -> None:
+    response = client.post("/api/v1/auth/login", json={"identifier": "a@b.co", "password": "x"})
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "database_not_configured"
 
 
-def test_token_expiry_is_read_from_exp_claim(
-    monkeypatch: pytest.MonkeyPatch, fake_firebase_app: list[object]
+def test_refresh_with_bad_token_is_401(client: TestClient) -> None:
+    response = client.post("/api/v1/auth/refresh", json={"refresh_token": "nope"})
+    assert response.status_code in (401, 503)
+
+
+def test_issued_tokens_are_never_logged(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.DEBUG)
+    verifier = LocalTokenVerifier(SECRET)
+    issued = verifier.issue(uuid.uuid4(), "a@city.gov.in")
+    verifier.verify(issued.access_token)
+    assert issued.access_token not in caplog.text
+
+
+def test_login_issues_tokens_that_the_api_accepts(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    claims = {"uid": "abc", "exp": 1_797_595_200}
-    result = _verifier_returning(monkeypatch, claims).verify("t")
-    assert result.expires_at is not None
-    assert result.expires_at.timestamp() == 1_797_595_200
-    assert result.expires_at.tzinfo is not None
+    """Login with a stubbed user lookup (no database here): the returned access token verifies
+    with the app's own verifier, and the refresh token is not accepted as an access token."""
+    from types import SimpleNamespace
 
+    from app.auth import service
+    from app.db.session import get_db
 
-def test_revoking_sessions_needs_service_account(fake_firebase_app: list[object]) -> None:
-    verifier = FirebaseTokenVerifier(project_id="urban-atc-test", credentials_path=None)
-    with pytest.raises(AuthNotConfiguredError):
-        verifier.revoke_sessions("abc")
-    assert fake_firebase_app == []
+    user = SimpleNamespace(id=uuid.uuid4(), email="central.admin@urbanatc.demo")
+    seen: list[tuple[str, str]] = []
+
+    def check(_session: object, identifier: str, password: str) -> object:
+        seen.append((identifier, password))
+        return user
+
+    monkeypatch.setattr(service, "check_password", check)
+    client.app.dependency_overrides[get_db] = lambda: iter([None])  # type: ignore[attr-defined]
+    response = client.post(
+        "/api/v1/auth/login", json={"identifier": "CA-0001", "password": "UrbanATC@2026"}
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert seen == [("CA-0001", "UrbanATC@2026")]
+    assert body["token_type"] == "Bearer"
+    assert body["expires_in"] == 3600
+    verifier = client.app.state.token_verifier  # type: ignore[attr-defined]
+    assert verifier.verify(body["id_token"]).user_id == user.id
+    with pytest.raises(InvalidTokenError):
+        verifier.verify(body["refresh_token"])

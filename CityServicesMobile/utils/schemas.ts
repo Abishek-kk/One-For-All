@@ -37,12 +37,12 @@ const employeeId = z
   .min(1, 'Enter your Employee ID.')
   .regex(/^[A-Za-z]{2}-\d{5}$/, 'Use the format shown on your ID card, e.g. WM-10482.');
 
-/** Connected to the Urban ATC server, staff sign in to Firebase with their work email. */
+/** Connected to the Urban ATC server: the work email or the employee ID. */
 const workEmail = z
   .string()
   .trim()
-  .min(1, 'Enter your work email.')
-  .regex(/^[^@\s]+@[^@\s]+\.[^@\s]+$/, 'Enter a valid work email, e.g. name@city.gov.in.');
+  .min(1, 'Enter your work email or employee ID.')
+  .max(254, 'Keep this under 254 characters.');
 
 export const loginSchema = z.object({
   employeeId: isServerConfigured ? workEmail : employeeId,

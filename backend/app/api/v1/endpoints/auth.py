@@ -1,10 +1,18 @@
-"""Who is signed in, and what they may do. There is no login endpoint: the client signs in with
-Firebase Authentication and sends its ID token as `Authorization: Bearer <token>`."""
+"""Sign-in, token refresh, and who is signed in. The client posts email (or employee ID) and
+password to `/auth/login`, then sends the access token as `Authorization: Bearer <token>`."""
 
-from fastapi import APIRouter, status
+from datetime import datetime
+from typing import Annotated
 
-from app.auth.dependencies import CurrentUser
+from fastapi import APIRouter, Depends, status
+from pydantic import BaseModel, Field
+
+from app.auth import service
+from app.auth.dependencies import CurrentUser, get_token_verifier
 from app.auth.schemas import CurrentUserResponse, PermissionsResponse
+from app.auth.tokens import InvalidTokenError, LocalTokenVerifier
+from app.core.exceptions import AuthenticationError, AuthNotConfiguredError
+from app.db.session import DbSession
 from app.schemas.common import ErrorResponse
 
 AUTH_RESPONSES: dict[int | str, dict[str, object]] = {
@@ -33,3 +41,77 @@ def read_current_user(user: CurrentUser) -> CurrentUserResponse:
 @router.get("/permissions", summary="What the signed-in user may do")
 def read_permissions(user: CurrentUser) -> PermissionsResponse:
     return PermissionsResponse.from_user(user)
+
+
+class LoginRequest(BaseModel):
+    identifier: str = Field(min_length=1, max_length=254, description="Email or employee ID")
+    password: str = Field(min_length=1, max_length=256)
+
+
+class RefreshRequest(BaseModel):
+    refresh_token: str = Field(min_length=1, max_length=4096)
+
+
+class TokenResponse(BaseModel):
+    id_token: str
+    refresh_token: str
+    token_type: str = "Bearer"  # noqa: S105 (the scheme name, not a secret)
+    expires_in: int
+    expires_at: datetime
+
+
+def _local(verifier: object) -> LocalTokenVerifier:
+    if not isinstance(verifier, LocalTokenVerifier):
+        raise AuthNotConfiguredError()
+    return verifier
+
+
+def _tokens(verifier: LocalTokenVerifier, user_id: object, email: str) -> TokenResponse:
+    issued = verifier.issue(user_id, email)  # type: ignore[arg-type]
+    return TokenResponse(
+        id_token=issued.access_token,
+        refresh_token=issued.refresh_token,
+        expires_in=3600,
+        expires_at=issued.expires_at,
+    )
+
+
+login_router = APIRouter(prefix="/auth", tags=["Authentication"])
+
+
+@login_router.post(
+    "/login",
+    summary="Sign in with email (or employee ID) and password",
+    responses={401: {"model": ErrorResponse}, 403: {"model": ErrorResponse}},
+)
+def login(
+    body: LoginRequest,
+    session: DbSession,
+    verifier: Annotated[object, Depends(get_token_verifier)],
+) -> TokenResponse:
+    local = _local(verifier)
+    user = service.check_password(session, body.identifier, body.password)
+    return _tokens(local, user.id, user.email)
+
+
+@login_router.post(
+    "/refresh",
+    summary="Exchange a refresh token for a new access token",
+    responses={401: {"model": ErrorResponse}},
+)
+def refresh(
+    body: RefreshRequest,
+    session: DbSession,
+    verifier: Annotated[object, Depends(get_token_verifier)],
+) -> TokenResponse:
+    local = _local(verifier)
+    try:
+        token = local.verify_refresh(body.refresh_token)
+    except InvalidTokenError:
+        raise AuthenticationError(
+            "Your session has expired. Sign in again.", code="token_expired"
+        ) from None
+    user = service.authenticate(session, token)
+    if not user.is_active:
+        raise AuthenticationError("This account is inactive.", code="account_inactive")
+    return _tokens(local, user.user_id, user.email)

@@ -51,6 +51,14 @@ class Task(TimestampMixin, Base):
         # Control room views across workers, e.g. every BLOCKED task.
         Index("ix_tasks_status", "status"),
         Index("ix_tasks_location", "location", postgresql_using="gist"),
+        # One live task per approved plan action.
+        Index(
+            "uq_tasks_live_plan_action",
+            "action_plan_id",
+            "plan_action_id",
+            unique=True,
+            postgresql_where=text("plan_action_id IS NOT NULL AND status <> 'CANCELLED'"),
+        ),
     )
 
     id: Mapped[uuid.UUID] = uuid_pk()
@@ -58,6 +66,8 @@ class Task(TimestampMixin, Base):
     action_plan_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("action_plans.id", ondelete="RESTRICT"), index=True
     )
+    # The plan action (e.g. "A01") this task carries out.
+    plan_action_id: Mapped[str | None] = mapped_column(String(20))
     assigned_to: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
     department_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("departments.id", ondelete="RESTRICT"), index=True

@@ -1,0 +1,2 @@
+# Local prototype database (PostgreSQL + PostGIS programs and data). Machine-specific.
+.localdb/

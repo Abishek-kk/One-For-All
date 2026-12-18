@@ -2,7 +2,7 @@
 
 import uuid
 
-from app.auth.firebase import InvalidTokenError, VerifiedToken
+from app.auth.tokens import InvalidTokenError, VerifiedToken
 from app.core.security import AuthenticatedUser
 from app.models.enums import DepartmentCode, RoleCode
 

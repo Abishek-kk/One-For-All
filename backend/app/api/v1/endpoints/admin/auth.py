@@ -1,6 +1,6 @@
 """Administrator website sign-in handshake, identity, profile and sign-out.
 
-The website signs in with Firebase Authentication (as the mobile app does) and sends the ID
+The website signs in with `POST /auth/login` (as the mobile app does) and sends the access
 token as `Authorization: Bearer <token>`. These endpoints accept only active DEPARTMENT_ADMIN
 and CENTRAL_ADMIN accounts; a field worker gets `403 admin_access_required`. Role and department
 always come from the PostgreSQL user row, never from the client or token claims.
@@ -17,7 +17,7 @@ from fastapi import APIRouter, Body, Depends, status
 from app.api.v1.endpoints.auth import AUTH_RESPONSES
 from app.auth import service as auth_service
 from app.auth.dependencies import AdminUser, get_token_verifier, get_verified_token
-from app.auth.firebase import TokenVerifier, VerifiedToken
+from app.auth.tokens import TokenVerifier, VerifiedToken
 from app.db.session import DbSession
 from app.schemas.admin_auth import (
     AdminIdentity,
@@ -47,11 +47,11 @@ Verifier = Annotated[TokenVerifier | None, Depends(get_token_verifier)]
 
 @router.post(
     "/verify",
-    summary="Verify a Firebase ID token for the administrator website",
-    description="Call once after Firebase sign-in. Verifies the token on the server, finds the "
+    summary="Verify an access token for the administrator website",
+    description="Call once after sign-in. Verifies the token on the server, finds the "
     "provisioned account and checks it is an active administrator. Returns the identity, admin "
     "role, scope and permissions, and when the token expires. `401 token_expired`: refresh the "
-    "token (`getIdToken(true)`) and retry once.",
+    "token (`POST /auth/refresh`) and retry once.",
 )
 def verify(token: Token, user: AdminUser) -> AdminVerifyResponse:
     return AdminVerifyResponse(
@@ -70,14 +70,12 @@ def me(user: AdminUser) -> AdminIdentity:
     "/logout",
     summary="Sign out of the administrator website",
     description="Records the sign-out in the audit log. The client must discard its tokens. "
-    "With `revoke_all_sessions`, the identity's Firebase refresh tokens are revoked on every "
-    "device (including the mobile app); already-issued ID tokens are then rejected only when "
-    "the server runs with FIREBASE_CHECK_REVOKED=true, otherwise when they expire (≤ 1 hour).",
+    "`revoke_all_sessions` is not available with server-issued tokens (503); access tokens "
+    "expire within an hour.",
     responses={
         status.HTTP_503_SERVICE_UNAVAILABLE: {
             "model": ErrorResponse,
-            "description": "`session_revocation_unavailable`, `authentication_not_configured` "
-            "(no service account) or `authentication_unavailable`",
+            "description": "`session_revocation_unavailable`",
         }
     },
 )

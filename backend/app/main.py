@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import root
 from app.api.v1.router import api_router
-from app.auth.firebase import build_token_verifier
+from app.auth.tokens import build_token_verifier
 from app.core.config import Settings, get_settings
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import configure_logging, get_logger
@@ -39,16 +39,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             "Database configured",
             extra={"db_host": url.host if url else None, "db_name": url.database if url else None},
         )
-    if app.state.token_verifier is None:
-        logger.warning(
-            "Firebase is not configured; protected endpoints answer 503 "
-            "(set FIREBASE_PROJECT_ID and/or FIREBASE_CREDENTIALS_PATH)"
-        )
-    else:
-        logger.info(
-            "Firebase authentication configured",
-            extra={"firebase_project": settings.FIREBASE_PROJECT_ID},
-        )
+    logger.info("Authentication: server-issued tokens (POST /api/v1/auth/login)")
     yield
     if database is not None:
         database.dispose()
@@ -76,7 +67,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     # The engine connects lazily, so the app starts even when the database is down.
     app.state.database = Database.from_settings(settings) if settings.DATABASE_URL else None
-    # Firebase Admin initialises on the first verified request, never at import or startup.
     app.state.token_verifier = build_token_verifier(settings)
     # Gemini incident interpreter; None without GEMINI_API_KEY (analysis runs rule-based only).
     app.state.incident_interpreter = build_interpreter(settings)

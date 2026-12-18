@@ -1,4 +1,4 @@
-import { Check, Lock, PencilLine, Siren, X } from 'lucide-react';
+import { Lock, Siren } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 
 import type { PlanDocument } from '@/api/aiTypes';
@@ -6,13 +6,12 @@ import { hasPermission, useSession } from '@/auth/useAuth';
 import { DepartmentLabel, Reference } from '@/components/dashboard/RecordCells';
 import { EvidenceList, MissingInformation, ReliabilityPanel, SourceTag, SubHeading } from '@/components/ai/AiBlocks';
 import { PriorityBadge } from '@/components/records/Cells';
+import { PlanDecisions } from '@/components/plans/PlanDecisions';
 import { Badge } from '@/components/ui/Badge';
-import { Button } from '@/components/ui/Button';
-import { Bullets, Facts, MissingEndpoint, Notice, PageHeader } from '@/components/ui/Page';
+import { Bullets, Facts, Notice, PageHeader } from '@/components/ui/Page';
 import { Panel } from '@/components/ui/Panel';
 import { ErrorState, SkeletonRows } from '@/components/ui/States';
 import { usePlan, usePlanHistory } from '@/data/live';
-import { PLAN_DECISION_ENDPOINTS } from '@/lib/missingEndpoints';
 import { formatDateTime, humanize } from '@/lib/format';
 import { ACTION_PRIORITY_TONE, actionDepartmentName, actorLabel, CONFIDENCE_LABEL, CONFIDENCE_TONE, PLAN_STATUS_LABEL, PLAN_STATUS_TONE, RISK_TONE } from '@/lib/labels';
 
@@ -75,7 +74,8 @@ export function PlanDetailPage() {
   const doc = p.plan;
   const subjectLink = doc.subject.type === 'INCIDENT' ? `/records/incidents/${doc.subject.id}` : `/records/planned-works/${doc.subject.id}`;
   const canDecide = hasPermission(user, 'action_plan:decide');
-  const pending = p.status === 'PENDING_APPROVAL';
+  const pending = p.status === 'PENDING_APPROVAL' || p.status === 'MODIFICATION_REQUESTED';
+  const isCentral = hasPermission(user, 'city_approval:manage');
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-4">
@@ -98,22 +98,7 @@ export function PlanDetailPage() {
           <p className="mr-auto text-sm font-medium text-slate-800">
             {pending ? 'This plan awaits an administrator decision.' : `Decision recorded: ${PLAN_STATUS_LABEL[p.status]}.`}
           </p>
-          <Button disabled title="The server has no endpoint to record this decision yet">
-            <Check className="size-4" aria-hidden /> Accept
-          </Button>
-          <Button disabled title="The server has no endpoint to record this decision yet">
-            <X className="size-4" aria-hidden /> Reject
-          </Button>
-          <Button disabled title="The server has no endpoint to record this decision yet">
-            <PencilLine className="size-4" aria-hidden /> Modify
-          </Button>
-        </div>
-        <div className="mt-3">
-          <MissingEndpoint feature="Plan decisions" endpoints={PLAN_DECISION_ENDPOINTS}>
-            {canDecide ? 'Your role may decide on plans (action_plan:decide), ' : 'Your role does not include deciding on plans, and '}
-            the server does not offer the decision endpoints yet, so no decision can be recorded from the console. Nothing is approved by
-            reviewing the plan here.
-          </MissingEndpoint>
+          <PlanDecisions plan={p} canDecide={canDecide} isCentral={isCentral} />
         </div>
       </section>
 

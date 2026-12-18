@@ -166,11 +166,11 @@ const employeeIdInput = {
   textContentType: 'username',
 } as const;
 
-/** Connected to the Urban ATC server: Firebase sign-in with the work email. */
+/** Connected to the Urban ATC server: the work email or the employee ID. */
 const workEmailInput = {
-  label: 'Work Email',
+  label: 'Work Email or Employee ID',
   icon: Mail,
-  placeholder: 'name@city.gov.in',
+  placeholder: 'name@city.gov.in or WM-1001',
   autoCapitalize: 'none',
   autoComplete: 'email',
   textContentType: 'emailAddress',
