@@ -18,7 +18,8 @@ export function QueryView<T>({ query, loadingMessage, children }: QueryViewProps
   if (query.isPending) {
     return <LoadingIndicator message={loadingMessage ?? 'Loading…'} fullScreen />;
   }
-  if (query.isError) {
+  // isLoadingError is isError with no data: a failed background refetch keeps cached data on screen.
+  if (query.isLoadingError) {
     const error = query.error;
     if (
       error instanceof ApiError &&
