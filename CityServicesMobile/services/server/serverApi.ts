@@ -147,6 +147,21 @@ export function withServer(
   return {
     ...demo,
     auth: { signIn },
+    dashboard: {
+      ...demo.dashboard,
+      // Task counts come from the server, so they match the Tasks tab; the rest is demo data.
+      async getSummary(technician) {
+        const [summary, tasks] = await Promise.all([
+          demo.dashboard.getSummary(technician),
+          serverTasks.list(technician),
+        ]);
+        const counts = { pending: 0, approved: 0, in_progress: 0, completed: 0 };
+        tasks.forEach((task) => {
+          counts[task.status] += 1;
+        });
+        return { ...summary, counts };
+      },
+    },
     reports: {
       ...demo.reports,
       async submitIncident(technician, input, evidence) {
