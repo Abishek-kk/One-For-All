@@ -127,6 +127,7 @@ function TaskUpdateForm({ task, mode }: { task: Task; mode: TaskUpdateMode }) {
   useDiscardGuard(
     (isDirty || photoCapture.photos.length > 0) && !addUpdate.isPending && !addUpdate.isSuccess,
     'Your update has not been sent.',
+    'Discard this update?',
   );
 
   // Leave only after the render that switches the discard guard off.

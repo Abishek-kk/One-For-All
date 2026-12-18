@@ -186,6 +186,7 @@ function VerificationResponseForm({ request }: { request: VerificationRequest })
   useDiscardGuard(
     (isDirty || photoCapture.photos.length > 0) && !respond.isPending && !respond.isSuccess,
     'Your verification response has not been submitted.',
+    'Discard this response?',
   );
 
   const onSubmit = handleSubmit((values) =>

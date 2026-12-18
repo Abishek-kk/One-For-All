@@ -5,11 +5,12 @@ import { Alert } from 'react-native';
 export function useDiscardGuard(
   hasUnsavedChanges: boolean,
   message = 'Your entries will be lost.',
+  title = 'Discard this report?',
 ) {
   const navigation = useNavigation();
 
   usePreventRemove(hasUnsavedChanges, ({ data }) => {
-    Alert.alert('Discard this report?', message, [
+    Alert.alert(title, message, [
       { text: 'Keep Editing', style: 'cancel' },
       { text: 'Discard', style: 'destructive', onPress: () => navigation.dispatch(data.action) },
     ]);
