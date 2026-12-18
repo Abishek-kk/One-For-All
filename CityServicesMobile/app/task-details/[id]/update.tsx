@@ -72,6 +72,10 @@ export default function TaskUpdateScreen() {
   const params = useLocalSearchParams<{ id: string; mode?: string }>();
   const mode: TaskUpdateMode = isMode(params.mode) ? params.mode : 'progress';
   const task = useTask(params.id);
+  // Once the form is shown, keep it: completing the task refetches it as 'completed' before
+  // the form can navigate back, which would otherwise swap in "Updates are closed".
+  const [formOpened, setFormOpened] = useState(false);
+  if (!formOpened && task.data?.status === 'in_progress') setFormOpened(true);
 
   return (
     <>
@@ -79,7 +83,7 @@ export default function TaskUpdateScreen() {
       <View style={styles.screen}>
         <QueryView query={task} loadingMessage="Loading task…">
           {(data) =>
-            data.status === 'in_progress' ? (
+            formOpened || data.status === 'in_progress' ? (
               <TaskUpdateForm task={data} mode={mode} />
             ) : (
               <ScreenContainer edges={['bottom', 'left', 'right']} contentStyle={styles.centered}>
