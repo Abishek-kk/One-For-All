@@ -5,9 +5,9 @@ import type { Severity } from './reports';
 export interface SiteLocation {
   label: string;
   address: string;
-  /** Sample coordinates of the work site (from the work order, not device GPS). */
-  latitude: number;
-  longitude: number;
+  /** Coordinates of the work site (from the work order, not device GPS); null when not recorded. */
+  latitude: number | null;
+  longitude: number | null;
 }
 
 export type TaskUpdateType = 'started' | 'progress' | 'obstacle' | 'assistance' | 'completed';

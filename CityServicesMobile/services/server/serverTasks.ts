@@ -92,8 +92,8 @@ function toTask(t: ServerTask, updates: ServerUpdate[] = []): Task {
     location: {
       label: place,
       address: t.subject_reference ? `${t.subject_reference} · ${place}` : place,
-      latitude: t.latitude ?? 0,
-      longitude: t.longitude ?? 0,
+      latitude: t.latitude,
+      longitude: t.longitude,
     },
     instructions: rest.map((line) => line.trim()).filter(Boolean),
     dueAt: t.due_at ?? t.assigned_at,
@@ -165,7 +165,12 @@ export const serverTasks: UrbanAtcApi['tasks'] = {
       case 'assistance':
         return post(taskId, { update_type: 'ASSISTANCE_REQUEST', note: input.note, detail: input.detail });
       case 'completed':
-        return post(taskId, { update_type: 'PROGRESS', note: input.note, progress: 100, status: 'COMPLETED' });
+        return post(taskId, {
+          update_type: 'PROGRESS',
+          note: input.note,
+          progress: 100,
+          status: 'COMPLETED',
+        });
       default:
         throw new ApiError('invalid_state', 'Unknown update type.');
     }

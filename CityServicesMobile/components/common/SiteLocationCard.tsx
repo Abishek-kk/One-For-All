@@ -29,14 +29,16 @@ export function SiteLocationCard({ location }: SiteLocationCardProps) {
           </AppText>
         </View>
       </View>
-      <AppButton
-        title="Directions"
-        icon={Navigation}
-        variant="secondary"
-        size="sm"
-        onPress={() => void Linking.openURL(directionsUrl(location))}
-        style={styles.button}
-      />
+      {location.latitude !== null && location.longitude !== null ? (
+        <AppButton
+          title="Directions"
+          icon={Navigation}
+          variant="secondary"
+          size="sm"
+          onPress={() => void Linking.openURL(directionsUrl(location))}
+          style={styles.button}
+        />
+      ) : null}
     </AppCard>
   );
 }
