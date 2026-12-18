@@ -111,6 +111,9 @@ async function load(taskId: string): Promise<Task> {
     serverRequest<ServerTask>(`/tasks/${encodeURIComponent(taskId)}`),
     serverRequest<ServerUpdate[]>(`/tasks/${encodeURIComponent(taskId)}/updates`),
   ]);
+  if (task.status === 'CANCELLED') {
+    throw new ApiError('not_found', 'This task is no longer available.');
+  }
   return toTask(task, updates);
 }
 
