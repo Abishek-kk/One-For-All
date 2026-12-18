@@ -23,6 +23,19 @@ const en = {
   'home.recentActivity': 'Recent Activity',
   'home.quickAccess': 'Quick Access',
 
+  'quick.reportIncident': 'Report Incident',
+  'quick.plannedWork': 'Planned Work',
+  'quick.verification': 'Verification',
+  'quick.actionPlans': 'Action Plans',
+  'quick.workHistory': 'Work History',
+
+  'report.title': 'Report',
+  'report.description': 'Submit planned work or report an unexpected issue.',
+  'report.unexpectedIncident': 'Unexpected Incident',
+  'report.plannedWork': 'Planned Work',
+  'report.recentReports': 'My Recent Reports',
+  'report.history': 'History',
+
   'status.all': 'All',
   'status.pending': 'Pending',
   'status.approved': 'Approved',
@@ -69,6 +82,20 @@ const ta: Record<TranslationKey, string> = {
   'home.verifications': 'நிலுவையில் உள்ள சரிபார்ப்புகள்',
   'home.recentActivity': 'சமீபத்திய செயல்பாடுகள்',
   'home.quickAccess': 'விரைவு அணுகல்',
+
+  'quick.reportIncident': 'சம்பவத்தைப் புகாரளி',
+  'quick.plannedWork': 'திட்டமிட்ட பணி',
+  'quick.verification': 'சரிபார்ப்பு',
+  'quick.actionPlans': 'செயல் திட்டங்கள்',
+  'quick.workHistory': 'பணி வரலாறு',
+
+  'report.title': 'அறிக்கை',
+  // Kept in English until a native speaker provides the translation.
+  'report.description': 'Submit planned work or report an unexpected issue.',
+  'report.unexpectedIncident': 'எதிர்பாராத சம்பவம்',
+  'report.plannedWork': 'திட்டமிட்ட பணி',
+  'report.recentReports': 'என் சமீபத்திய அறிக்கைகள்',
+  'report.history': 'வரலாறு',
 
   'status.all': 'அனைத்தும்',
   'status.pending': 'நிலுவையில்',

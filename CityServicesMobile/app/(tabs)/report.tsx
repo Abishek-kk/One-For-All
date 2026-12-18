@@ -13,35 +13,37 @@ import { ScreenContainer } from '@/components/layout';
 import { SubmissionCard } from '@/components/report';
 import { AppText } from '@/components/ui';
 import { useSubmissions } from '@/hooks/queries';
+import { useTranslation } from '@/hooks/useTranslation';
 import { theme } from '@/theme';
 
 const RECENT_LIMIT = 3;
 
 export default function ReportScreen() {
   const submissions = useSubmissions();
+  const { t } = useTranslation();
 
   return (
     <ScreenContainer scrollable edges={['top', 'left', 'right']} contentStyle={styles.content}>
       <View style={styles.intro}>
         <AppText variant="display" accessibilityRole="header">
-          Report
+          {t('report.title')}
         </AppText>
         <AppText variant="body" color="textSecondary">
-          Submit planned work or report an unexpected issue.
+          {t('report.description')}
         </AppText>
       </View>
 
       <View style={styles.choices}>
         <ReportChoice
           icon={TriangleAlert}
-          title="Unexpected Incident"
+          title={t('report.unexpectedIncident')}
           description="Faults, damage or service disruptions happening now."
           emphasis
           onPress={() => router.push('/incidents/new')}
         />
         <ReportChoice
           icon={CalendarPlus}
-          title="Planned Work"
+          title={t('report.plannedWork')}
           description="Maintenance or works you plan to carry out."
           onPress={() => router.push('/planned-work/new')}
         />
@@ -49,8 +51,8 @@ export default function ReportScreen() {
 
       <View style={styles.section}>
         <SectionHeader
-          title="My Recent Reports"
-          actionLabel="History"
+          title={t('report.recentReports')}
+          actionLabel={t('report.history')}
           onActionPress={() => router.push('/history')}
         />
         <QueryView query={submissions} loadingMessage="Loading your reports…">

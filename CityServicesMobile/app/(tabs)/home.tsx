@@ -49,14 +49,14 @@ export default function HomeScreen() {
     () => [
       {
         key: 'incident',
-        label: 'Report Incident',
+        label: t('quick.reportIncident'),
         icon: TriangleAlert,
         primary: true,
         onPress: () => router.push('/incidents/new'),
       },
       {
         key: 'planned',
-        label: 'Planned Work',
+        label: t('quick.plannedWork'),
         icon: CalendarPlus,
         onPress: () => router.push('/planned-work/new'),
       },
@@ -68,19 +68,19 @@ export default function HomeScreen() {
       },
       {
         key: 'verify',
-        label: 'Verification',
+        label: t('quick.verification'),
         icon: ScanSearch,
         onPress: () => router.push('/verification'),
       },
       {
         key: 'plans',
-        label: 'Action Plans',
+        label: t('quick.actionPlans'),
         icon: Workflow,
         onPress: () => router.push('/action-plans'),
       },
       {
         key: 'history',
-        label: 'Work History',
+        label: t('quick.workHistory'),
         icon: History,
         onPress: () => router.push('/history'),
       },
