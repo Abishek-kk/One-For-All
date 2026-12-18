@@ -165,7 +165,7 @@ export const serverTasks: UrbanAtcApi['tasks'] = {
       case 'assistance':
         return post(taskId, { update_type: 'ASSISTANCE_REQUEST', note: input.note, detail: input.detail });
       case 'completed':
-        return post(taskId, { update_type: 'PROGRESS', note: input.note, status: 'COMPLETED' });
+        return post(taskId, { update_type: 'PROGRESS', note: input.note, progress: 100, status: 'COMPLETED' });
       default:
         throw new ApiError('invalid_state', 'Unknown update type.');
     }
