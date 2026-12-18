@@ -75,6 +75,13 @@ class Settings(BaseSettings):
     OSM_BBOX: str = "80.22,13.03,80.29,13.09"
     OVERPASS_URL: str = "https://overpass-api.de/api/interpreter"
 
+    # City Blueprint: the simulated city map shared by the mobile app and the admin website.
+    # The backend reads the blueprint project's data/ folder in place (one source of truth);
+    # unset means ../UrbanATC-CityBlueprint/data next to the backend folder.
+    CITY_BLUEPRINT_DATA_DIR: Path | None = None
+    # Reject incident and planned-work locations outside the blueprint's city boundary.
+    CITY_BLUEPRINT_ENFORCE_BOUNDARY: bool = True
+
     # Gemini (incident understanding, Phase 09). Without a key, analysis runs rule-based only.
     GEMINI_API_KEY: SecretStr | None = None
     GEMINI_MODEL: str = Field(default="gemini-2.5-flash", pattern=r"^[a-z0-9][a-z0-9.\-]{1,63}$")
@@ -166,6 +173,13 @@ class Settings(BaseSettings):
     @property
     def is_deployed(self) -> bool:
         return self.ENVIRONMENT in ("staging", "production")
+
+    @property
+    def city_blueprint_dir(self) -> Path:
+        """The blueprint's data/ folder (the default is resolved from this file, not the cwd)."""
+        if self.CITY_BLUEPRINT_DATA_DIR is not None:
+            return self.CITY_BLUEPRINT_DATA_DIR
+        return Path(__file__).resolve().parents[3] / "UrbanATC-CityBlueprint" / "data"
 
     @property
     def database_url_parts(self) -> URL | None:

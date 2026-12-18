@@ -4,8 +4,6 @@ import type {
   AnalysisResponse,
   DecisionHistoryItem,
   AnalysisReviewStatus,
-  AssetCategory,
-  AssetFeatureCollection,
   ConflictOut,
   ConflictResolution,
   ConflictStatus,
@@ -19,8 +17,6 @@ import type {
   IncidentMarker,
   Listing,
   MultiIncidentItem,
-  NearbyAssets,
-  NearbyPlaces,
   PlanHistory,
   PlanOut,
   PlanSummary,
@@ -169,15 +165,8 @@ export const serverApi = {
   reopenConflict: (id: string, note: string) =>
     apiRequest<ConflictOut>(`/planned-work-conflicts/${id}/reopen`, { method: 'POST', body: { note } }),
 
-  // ---------------------------------------------------------- GIS
+  // ---------------------------------------------------------- map markers (drawn on the City Blueprint)
 
-  /** bbox: min_lon,min_lat,max_lon,max_lat, at most 0.5 degrees across. */
-  infrastructure: (params: { bbox?: string; category?: AssetCategory[]; limit?: number }) =>
-    apiRequest<AssetFeatureCollection>('/gis/infrastructure', { query: { ...params, limit: params.limit ?? 2000 } }),
-  nearbyAssets: (latitude: number, longitude: number, radius_m = 500) =>
-    apiRequest<NearbyAssets>('/gis/nearby-assets', { query: { latitude, longitude, radius_m, limit: 200 } }),
-  nearbyPlaces: (latitude: number, longitude: number, radius_m = 1000) =>
-    apiRequest<NearbyPlaces>('/gis/nearby-places', { query: { latitude, longitude, radius_m, limit: 200 } }),
   incidentMarkers: (params: { bbox?: string; limit?: number }) =>
     apiRequest<Listing<IncidentMarker>>('/gis/incidents', { query: { ...params, limit: params.limit ?? 2000 } }),
   /** Ongoing and scheduled planned work, with locations, for the map. */

@@ -275,11 +275,14 @@ export default function PlannedWorkScreen() {
 
         <EvidenceStep
           photoCapture={evidence.photoCapture}
-          currentLocation={evidence.currentLocation}
+          cityLocation={evidence.cityLocation}
+          onCityLocationChange={evidence.setCityLocation}
+          department={department ?? null}
           photosRequired={false}
           locationRequired={false}
-          locationLabel="Work Location (GPS)"
-          locationHelperText="Capture only if you are at the work site now."
+          locationLabel="Work Location (City Map)"
+          locationHelperText="Optional: mark the work site on the city map."
+          pickerTitle="Mark the work location"
           errors={evidence.errors}
           onOpenPhoto={evidence.setPreviewPhoto}
           onFieldLayout={recordPosition}

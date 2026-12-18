@@ -2,14 +2,15 @@ import { ExternalLink, ImageOff } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 import type { Evidence } from '@/api/types';
-import { MapView, type MapPoint } from '@/components/map/MapView';
+import { CityBlueprintMap, type MapPoint } from '@/components/map/CityBlueprintMap';
+import { CITY_LAYER_COLOR } from '@/components/map/cityStyles';
 import { LegendSwatch } from '@/components/map/Legend';
-import { PLACE_STYLE } from '@/components/map/mapStyles';
 import { Dialog, Field } from '@/components/ui/Dialog';
 import { inputClass } from '@/lib/forms';
-import { EmptyState, Spinner } from '@/components/ui/States';
-import { useNearby, useServerAction } from '@/data/live';
-import { formatDateTime, humanize } from '@/lib/format';
+import { EmptyState, ErrorState, SkeletonRows, Spinner } from '@/components/ui/States';
+import { useCityLayers } from '@/data/cityBlueprint';
+import { useServerAction } from '@/data/live';
+import { formatDateTime } from '@/lib/format';
 
 const viewable = (url: string) => /^https?:\/\//i.test(url);
 
@@ -105,36 +106,80 @@ export function StatusDialog<S extends string>({
   );
 }
 
-/** The record's location with nearby infrastructure and public places from the GIS service. */
-export function LocationMap({ latitude, longitude, color, title }: { latitude: number; longitude: number; color: string; title: string }) {
-  const nearby = useNearby(latitude, longitude);
-  const points = useMemo<MapPoint[]>(() => {
-    const list: MapPoint[] = (nearby.data?.places.items ?? []).map((p) => ({
-      id: p.id,
-      latitude: p.latitude,
-      longitude: p.longitude,
-      color: PLACE_STYLE[p.category].color,
-      radius: 5,
-      label: [p.name, `${humanize(p.category)} · ${Math.round(p.distance_m)} m`, `Source: ${p.data_source}`],
-    }));
-    list.push({ id: 'subject', latitude, longitude, color, radius: 10, label: [title, 'Reported location'] });
-    return list;
-  }, [nearby.data, latitude, longitude, color, title]);
+const BASE_LAYERS = ['city-boundary', 'land-use', 'water-bodies', 'districts', 'road-segments', 'junctions'];
+const PLACE_LAYERS = ['educational-institutions', 'healthcare-facilities', 'commercial-facilities', 'public-facilities', 'transport-facilities'];
+const DEPARTMENT_LAYERS: Record<string, string[]> = {
+  WATER: ['water-pipelines', 'water-facilities', 'water-network-nodes', 'water-connections'],
+  ROADS_TRAFFIC: ['traffic-infrastructure'],
+  ELECTRICITY: ['power-lines', 'electricity-facilities', 'electricity-network-nodes', 'electricity-connections'],
+  WASTE_MANAGEMENT: ['waste-collection-points', 'waste-facilities', 'waste-routes'],
+};
 
+/** The record's location on the City Blueprint (the simulated city the field app uses), with the
+ * department's network, important places and the features associated with the record. */
+export function LocationMap({
+  latitude,
+  longitude,
+  color,
+  title,
+  department,
+  associated = [],
+}: {
+  latitude: number;
+  longitude: number;
+  color: string;
+  title: string;
+  department?: string;
+  /** City Blueprint features linked to the record: highlighted, and their layers loaded. */
+  associated?: { feature_id: string; layer_id: string }[];
+}) {
+  const departmentLayers = DEPARTMENT_LAYERS[department ?? ''];
+  const associatedKey = associated.map((f) => `${f.layer_id}/${f.feature_id}`).join(',');
+  const layerIds = useMemo(
+    () => [...new Set([...BASE_LAYERS, ...(departmentLayers ?? []), ...PLACE_LAYERS, ...associatedKey.split(',').filter(Boolean).map((k) => k.split('/')[0])])],
+    [departmentLayers, associatedKey],
+  );
+  const highlightIds = useMemo(() => associatedKey.split(',').filter(Boolean).map((k) => k.split('/')[1]), [associatedKey]);
+  const { city, layers, loading, error } = useCityLayers(layerIds);
+  const points = useMemo<MapPoint[]>(() => [{ id: 'subject', latitude, longitude, color, radius: 10, label: [title, 'Reported location'] }], [latitude, longitude, color, title]);
+  const inside = city.data
+    ? longitude >= city.data.bbox[0] && longitude <= city.data.bbox[2] && latitude >= city.data.bbox[1] && latitude <= city.data.bbox[3]
+    : true;
+
+  if (!city.data) {
+    if (city.isPending && city.fetchStatus !== 'idle') return <SkeletonRows rows={4} />;
+    if (city.isError) return <ErrorState error={city.error} onRetry={() => city.refetch()} compact />;
+    return <EmptyState title="City map not available">Sign in to the Urban ATC server to see the City Blueprint map.</EmptyState>;
+  }
   return (
     <div className="space-y-2 p-4">
-      <MapView ariaLabel="Map of the record's location and nearby infrastructure" center={[latitude, longitude]} zoom={16} points={points} features={nearby.data?.assets.features ?? []} className="h-[360px]" />
+      {!inside ? (
+        <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900">
+          This record was located outside {city.data.city_name} (reported before the City Blueprint was introduced), so it is off the city map.
+        </p>
+      ) : null}
+      <CityBlueprintMap
+        city={city.data}
+        layers={layers}
+        points={points}
+        highlightIds={highlightIds}
+        center={inside ? [latitude, longitude] : undefined}
+        zoom={17}
+        ariaLabel={`City Blueprint map of the location of ${title}`}
+        className="h-[360px]"
+      />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
         <span className="flex items-center gap-1.5"><LegendSwatch color={color} /> This record</span>
-        <span className="flex items-center gap-1.5"><LegendSwatch color="#1d6fd1" kind="line" /> Verified infrastructure</span>
-        <span className="flex items-center gap-1.5"><LegendSwatch color="#1d6fd1" kind="line" dashed /> Unverified or simulated</span>
-        <span className="flex items-center gap-1.5"><LegendSwatch color={PLACE_STYLE.HOSPITAL.color} /> Hospital</span>
-        <span className="flex items-center gap-1.5"><LegendSwatch color={PLACE_STYLE.SCHOOL.color} /> School</span>
-        {nearby.isPending ? <span className="flex items-center gap-1"><Spinner className="size-3" /> Loading nearby data…</span> : null}
-        {nearby.isError ? <span className="text-red-700">Nearby infrastructure could not be loaded.</span> : null}
-        {nearby.data ? <span>{nearby.data.assets.features.length} assets within 500 m · {nearby.data.places.items.length} places within 1 km (mapped data only)</span> : null}
+        <span className="flex items-center gap-1.5"><LegendSwatch color="#f59e0b" kind="ring" /> Associated city features</span>
+        {departmentLayers?.[0] ? (
+          <span className="flex items-center gap-1.5"><LegendSwatch color={CITY_LAYER_COLOR[departmentLayers[0]]} kind="line" /> Department network</span>
+        ) : null}
+        <span className="flex items-center gap-1.5"><LegendSwatch color={CITY_LAYER_COLOR['healthcare-facilities']} /> Healthcare</span>
+        <span className="flex items-center gap-1.5"><LegendSwatch color={CITY_LAYER_COLOR['educational-institutions']} /> Education</span>
+        {loading ? <span className="flex items-center gap-1"><Spinner className="size-3" /> Loading map layers…</span> : null}
+        {error ? <span className="text-red-700">Some map layers could not be loaded.</span> : null}
       </div>
-      {nearby.data?.assets.attribution || nearby.data?.places.attribution ? <p className="text-[11px] text-slate-500">{nearby.data.assets.attribution ?? nearby.data.places.attribution}</p> : null}
+      <p className="text-[11px] text-slate-500">{city.data.disclaimer ?? 'City Blueprint: simulated city data, not real-world infrastructure.'}</p>
     </div>
   );
 }

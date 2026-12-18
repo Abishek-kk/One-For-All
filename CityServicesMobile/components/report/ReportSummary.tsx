@@ -50,7 +50,10 @@ export function ReportSummary({ submission }: ReportSummaryProps) {
   }
 
   if (evidence?.latitude != null && evidence.longitude != null) {
-    rows.push({ label: 'GPS', value: formatCoordinates(evidence.latitude, evidence.longitude) });
+    rows.push({
+      label: 'Location',
+      value: formatCoordinates(evidence.latitude, evidence.longitude),
+    });
     if (evidence.address) rows.push({ label: 'Address', value: evidence.address });
   }
   if (evidence) rows.push({ label: 'Worker ID', value: evidence.workerId });

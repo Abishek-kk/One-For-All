@@ -2,9 +2,9 @@
 
 import uuid
 from datetime import datetime
-from typing import Self
+from typing import Annotated, Any, Self
 
-from pydantic import AwareDatetime, Field, model_validator
+from pydantic import AwareDatetime, BeforeValidator, Field, model_validator
 
 from app.models.enums import (
     CoordinationRequirement,
@@ -66,6 +66,13 @@ class IncidentResponse(ResponseSchema):
     reported_at: datetime
     updated_at: datetime
     resolved_at: datetime | None
+    # City Blueprint (simulated city map) references; empty for older incidents.
+    location_source: str | None = None
+    city_district_id: str | None = None
+    city_feature_ids: Annotated[list[str], BeforeValidator(lambda v: v or [])] = Field(
+        default_factory=list
+    )
+    city_reference: dict[str, Any] | None = None
 
 
 # ----------------------------------------------------------------------- planned work

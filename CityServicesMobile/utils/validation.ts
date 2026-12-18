@@ -1,4 +1,5 @@
-/** Evidence rules that sit outside the Zod schemas because photos and GPS come from hooks. */
+/** Evidence rules that sit outside the Zod schemas because photos and the map location come
+ * from hooks. */
 
 export const hasErrors = (errors: object): boolean => Object.keys(errors).length > 0;
 
@@ -27,9 +28,9 @@ export function validateEvidence({
     errors.photos = 'Add at least one photo.';
   }
   if (!hasLocation) {
-    if (locationRequired) errors.location = 'Capture your current location.';
+    if (locationRequired) errors.location = 'Select the location on the city map.';
   } else if (!locationVerified) {
-    errors.location = 'Confirm that the location on the map is correct.';
+    errors.location = 'Confirm the location on the city map.';
   }
 
   return errors;

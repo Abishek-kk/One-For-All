@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { router } from 'expo-router';
 import { Send } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { StyleSheet, View } from 'react-native';
 
@@ -58,14 +58,6 @@ export default function IncidentReportScreen() {
   });
   const department = useWatch({ control, name: 'department' });
 
-  // The technician reports from the site, so start the GPS fix straight away.
-  const { refresh: locate } = evidence.currentLocation;
-  useEffect(() => {
-    void locate();
-    // Run once on open; later fixes are requested by the technician.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   useDiscardGuard(
     (isDirty || evidence.photoCapture.photos.length > 0) &&
       submission === null &&
@@ -121,8 +113,8 @@ export default function IncidentReportScreen() {
       >
         <View style={styles.intro}>
           <AppText variant="body" color="textSecondary">
-            Report a fault, damage or disruption you have found. Photos and your verified location
-            are required.
+            Report a fault, damage or disruption you have found. Photos and the location, marked on
+            the city map, are required.
           </AppText>
           <SampleDataNotice
             message={
@@ -238,11 +230,14 @@ export default function IncidentReportScreen() {
 
         <EvidenceStep
           photoCapture={evidence.photoCapture}
-          currentLocation={evidence.currentLocation}
+          cityLocation={evidence.cityLocation}
+          onCityLocationChange={evidence.setCityLocation}
+          department={department ?? null}
           photosRequired
           locationRequired
-          locationLabel="Incident Location (GPS)"
-          locationHelperText="Stand as close to the incident as is safe, then confirm the location."
+          locationLabel="Incident Location (City Map)"
+          locationHelperText="Search for the place or tap the city map where the problem is, then confirm."
+          pickerTitle="Mark the incident location"
           errors={evidence.errors}
           onOpenPhoto={evidence.setPreviewPhoto}
           onFieldLayout={recordPosition}

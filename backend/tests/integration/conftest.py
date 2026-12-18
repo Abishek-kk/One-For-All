@@ -94,6 +94,8 @@ def db_settings(test_database_url: URL) -> Settings:
         ENVIRONMENT="test",
         LOG_LEVEL="WARNING",
         DATABASE_CONNECT_TIMEOUT=3,
+        # Fixtures use real-world coordinates; City Blueprint rules are tested explicitly.
+        CITY_BLUEPRINT_ENFORCE_BOUNDARY=False,
         DATABASE_URL=test_database_url.render_as_string(hide_password=False),  # type: ignore[arg-type]
     )
 

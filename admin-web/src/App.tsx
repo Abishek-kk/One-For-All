@@ -43,7 +43,8 @@ const PAGES: Record<string, ReactNode> = {
   '/ai-recommendations/:planId': <Live permission="action_plan:review"><PlanDetailPage /></Live>,
   '/coordination': <Live permission="submission:review"><CoordinationPage /></Live>,
   '/tasks': <Live permission="task:assign"><TasksPage /></Live>,
-  '/map': <Live><InfrastructureMapPage /></Live>,
+  // The City Blueprint map also works in the demo preview (blueprint layers only, no records).
+  '/map': <Suspense fallback={<SkeletonRows rows={8} />}><InfrastructureMapPage /></Suspense>,
   '/audit-logs': <Live permission="submission:review"><AuditLogsPage /></Live>,
 };
 

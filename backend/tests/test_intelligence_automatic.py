@@ -393,7 +393,7 @@ def test_submitting_an_incident_schedules_its_analysis(
     incident = fake_incident()
     scheduled: list[uuid.UUID] = []
     monkeypatch.setattr(
-        incidents_endpoint.incident_service, "submit", lambda session, user, body: incident
+        incidents_endpoint.incident_service, "submit", lambda session, user, body, **_: incident
     )
     monkeypatch.setattr(
         incidents_endpoint,

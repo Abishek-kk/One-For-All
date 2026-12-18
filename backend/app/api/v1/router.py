@@ -6,6 +6,7 @@ from app.api.v1.endpoints import (
     action_plans,
     admin,
     auth,
+    blueprint,
     decision_agent,
     gis,
     health,
@@ -25,6 +26,7 @@ api_router.include_router(incidents.router)
 api_router.include_router(planned_works.router)
 api_router.include_router(work_conflicts.router)
 api_router.include_router(gis.router)
+api_router.include_router(blueprint.router)
 api_router.include_router(urban_state.router)
 api_router.include_router(urban_state.graph_router)
 api_router.include_router(intelligence.router)

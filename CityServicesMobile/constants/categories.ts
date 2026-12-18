@@ -6,29 +6,37 @@ import type { Department } from '@/types/department';
 import type { ReportCategory, ReportType } from '@/types/reports';
 
 export const incidentCategories: Record<Department, ReportCategory[]> = {
+  // Existing IDs are kept (stored reports and the server's classifier use them); labels
+  // follow the department-specific reporting list.
   'Water Management': [
-    { id: 'water-pipeline-leakage', label: 'Pipeline Leakage' },
-    { id: 'water-supply-disruption', label: 'Water Supply Disruption' },
-    { id: 'water-drainage-issue', label: 'Drainage Issue' },
-    { id: 'water-contamination', label: 'Water Quality Concern' },
+    { id: 'water-pipeline-leakage', label: 'Water Pipeline Leakage' },
+    { id: 'water-pipeline-burst', label: 'Pipeline Burst' },
+    { id: 'water-supply-disruption', label: 'Water Supply Interruption' },
+    { id: 'water-low-pressure', label: 'Low Water Pressure' },
+    { id: 'water-drainage-issue', label: 'Drainage Overflow' },
+    { id: 'water-contamination', label: 'Water Contamination Report' },
   ],
   'Roads & Traffic': [
     { id: 'roads-damage', label: 'Road Damage' },
+    { id: 'roads-pothole', label: 'Potholes' },
     { id: 'roads-blockage', label: 'Road Blockage' },
-    { id: 'roads-traffic-disruption', label: 'Traffic Disruption' },
-    { id: 'roads-signal-fault', label: 'Traffic Signal Fault' },
+    { id: 'roads-traffic-disruption', label: 'Traffic Congestion' },
+    { id: 'roads-signal-fault', label: 'Damaged Traffic Signals' },
+    { id: 'roads-construction-issue', label: 'Road Construction Issues' },
   ],
   Electricity: [
     { id: 'power-outage', label: 'Power Outage' },
-    { id: 'power-cable-issue', label: 'Electrical Cable Issue' },
-    { id: 'power-transformer-issue', label: 'Transformer Issue' },
-    { id: 'power-streetlight-fault', label: 'Streetlight Fault' },
+    { id: 'power-cable-issue', label: 'Damaged Electrical Cables' },
+    { id: 'power-transformer-issue', label: 'Transformer Failure' },
+    { id: 'power-exposed-wires', label: 'Exposed Electrical Wires' },
+    { id: 'power-streetlight-fault', label: 'Streetlight Failure' },
   ],
   'Waste Management': [
-    { id: 'waste-garbage-overflow', label: 'Garbage Overflow' },
-    { id: 'waste-collection-delay', label: 'Collection Delay' },
+    { id: 'waste-garbage-overflow', label: 'Overflowing Garbage Bins' },
+    { id: 'waste-collection-delay', label: 'Missed Waste Collection' },
+    { id: 'waste-illegal-dumping', label: 'Illegal Waste Dumping' },
+    { id: 'waste-route-blockage', label: 'Blocked Waste Collection Routes' },
     { id: 'waste-accumulation', label: 'Waste Accumulation' },
-    { id: 'waste-route-blockage', label: 'Collection Route Blockage' },
   ],
 };
 

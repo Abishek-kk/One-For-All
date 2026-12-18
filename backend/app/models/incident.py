@@ -1,9 +1,10 @@
 import uuid
 from datetime import datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from geoalchemy2 import WKBElement
 from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Sequence, String, Text, text
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -47,6 +48,12 @@ class Incident(Base):
         Index("ix_incidents_reported_at", "reported_at"),
         Index("ix_incidents_location", "location", postgresql_using="gist"),
         Index("ix_incidents_geometry", "geometry", postgresql_using="gist"),
+        CheckConstraint(
+            "location_source IS NULL OR location_source IN ('CITY_BLUEPRINT', 'GPS')",
+            name="location_source_values",
+        ),
+        # Incidents associated with a City Blueprint feature (e.g. all reports on WP-0100).
+        Index("ix_incidents_city_feature_ids", "city_feature_ids", postgresql_using="gin"),
     )
 
     id: Mapped[uuid.UUID] = uuid_pk()
@@ -85,6 +92,18 @@ class Incident(Base):
     location_description: Mapped[str | None] = mapped_column(String(255))
     # Affected area, when known (for example a flooded street as a polygon).
     geometry: Mapped[WKBElement | None] = mapped_column(any_geometry_type())
+    # How the location was chosen: CITY_BLUEPRINT (picked and checked on the simulated city
+    # map) or GPS (older reports, or a server without the blueprint). Null on older rows.
+    location_source: Mapped[str | None] = mapped_column(String(32))
+    # City Blueprint references, set by the server when the point is inside the city:
+    # the district (e.g. DIST-CBD) and the associated feature IDs (e.g. RD-0122, WP-0100).
+    city_district_id: Mapped[str | None] = mapped_column(String(32), index=True)
+    city_feature_ids: Mapped[list[str]] = mapped_column(
+        ARRAY(String(64)), server_default=text("'{}'"), default=list
+    )
+    # Snapshot of the association (dataset version, district, features with relation and
+    # distance), so the record still explains itself after the blueprint changes.
+    city_reference: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     reported_at: Mapped[datetime] = utc_now_column()
     updated_at: Mapped[datetime] = utc_now_column(onupdate=True)
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

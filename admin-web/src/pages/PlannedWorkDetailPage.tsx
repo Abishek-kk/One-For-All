@@ -86,7 +86,7 @@ export function PlannedWorkDetailPage() {
                 ['Planned start', formatDateTime(w.planned_start)],
                 ['Planned end', formatDateTime(w.planned_end)],
                 ['Submitted', formatDateTime(w.created_at)],
-                ['GPS coordinates', <Coordinates key="c" latitude={w.latitude} longitude={w.longitude} />],
+                ['Coordinates (EPSG:4326)', <Coordinates key="c" latitude={w.latitude} longitude={w.longitude} />],
                 ['Location', w.location_description],
                 ['Needs from other departments', w.coordination_requirements?.length ? w.coordination_requirements.map(humanize).join(', ') : 'None declared'],
               ]}
@@ -94,8 +94,8 @@ export function PlannedWorkDetailPage() {
             {w.notes ? <p className="text-xs text-slate-600">Notes: {w.notes}</p> : null}
           </div>
         </Panel>
-        <Panel title="Map">
-          {w.latitude != null && w.longitude != null ? <LocationMap latitude={w.latitude} longitude={w.longitude} color={PLANNED_WORK_COLOR} title={w.title} /> : <EmptyState title="No GPS location recorded" />}
+        <Panel title="City map">
+          {w.latitude != null && w.longitude != null ? <LocationMap latitude={w.latitude} longitude={w.longitude} color={PLANNED_WORK_COLOR} title={w.title} department={w.department.code} /> : <EmptyState title="No location recorded" />}
         </Panel>
       </div>
 

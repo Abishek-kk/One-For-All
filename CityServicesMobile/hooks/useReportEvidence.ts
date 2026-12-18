@@ -1,9 +1,9 @@
 import { useState } from 'react';
 
-import type { EvidencePhoto, ReportEvidence } from '@/types/evidence';
+import type { CityLocationSelection } from '@/types/cityBlueprint';
+import type { CapturedLocation, EvidencePhoto, ReportEvidence } from '@/types/evidence';
 import { validateEvidence, type EvidenceFieldErrors } from '@/utils/validation';
 
-import { useCurrentLocation } from './useCurrentLocation';
 import { usePhotoCapture } from './usePhotoCapture';
 
 interface ReportEvidenceOptions {
@@ -11,13 +11,25 @@ interface ReportEvidenceOptions {
   locationRequired: boolean;
 }
 
+/** The report's location as stored with the report: the point confirmed on the city map. */
+export function toCapturedLocation(selection: CityLocationSelection): CapturedLocation {
+  return {
+    latitude: selection.latitude,
+    longitude: selection.longitude,
+    accuracy: null, // chosen on the map, not measured by GPS
+    address: selection.description,
+    capturedAt: selection.selectedAt,
+    city: selection,
+  };
+}
+
 /**
- * Photo and GPS evidence for a report form. Errors are shown only after the
- * first submit attempt and then update live as the technician fixes them.
+ * Photo evidence and the City Blueprint location for a report form. Errors are shown only
+ * after the first submit attempt and then update live as the technician fixes them.
  */
 export function useReportEvidence({ photosRequired, locationRequired }: ReportEvidenceOptions) {
   const photoCapture = usePhotoCapture();
-  const currentLocation = useCurrentLocation();
+  const [cityLocation, setCityLocation] = useState<CityLocationSelection | null>(null);
   const [previewPhoto, setPreviewPhoto] = useState<EvidencePhoto | null>(null);
   const [attempted, setAttempted] = useState(false);
 
@@ -26,8 +38,9 @@ export function useReportEvidence({ photosRequired, locationRequired }: ReportEv
       photosRequired,
       locationRequired,
       photoCount: photoCapture.photos.length,
-      hasLocation: currentLocation.location !== null,
-      locationVerified: currentLocation.verified,
+      hasLocation: cityLocation !== null,
+      // A selection exists only after the worker confirmed it in the map picker.
+      locationVerified: cityLocation !== null,
     });
 
   const errors: EvidenceFieldErrors = attempted ? validate() : {};
@@ -40,21 +53,22 @@ export function useReportEvidence({ photosRequired, locationRequired }: ReportEv
 
   const evidence = (): ReportEvidence => ({
     photos: photoCapture.photos,
-    location: currentLocation.verified ? currentLocation.location : null,
+    location: cityLocation ? toCapturedLocation(cityLocation) : null,
   });
 
-  const hasContent = photoCapture.photos.length > 0 || currentLocation.location !== null;
+  const hasContent = photoCapture.photos.length > 0 || cityLocation !== null;
 
   const reset = () => {
     photoCapture.reset();
-    currentLocation.reset();
+    setCityLocation(null);
     setPreviewPhoto(null);
     setAttempted(false);
   };
 
   return {
     photoCapture,
-    currentLocation,
+    cityLocation,
+    setCityLocation,
     previewPhoto,
     setPreviewPhoto,
     errors,

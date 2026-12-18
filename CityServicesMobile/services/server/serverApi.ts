@@ -84,7 +84,7 @@ async function signIn({ employeeId, password }: LoginCredentials): Promise<Login
 export function submitIncident(input: IncidentInput, evidence: ReportEvidence) {
   const location = evidence.location;
   if (!location) {
-    throw new ApiError('invalid_state', 'A GPS location is required for incident reports.');
+    throw new ApiError('invalid_state', 'Select the incident location on the city map.');
   }
   return serverRequest<ServerIncident>('/incidents', {
     method: 'POST',
@@ -100,6 +100,8 @@ export function submitIncident(input: IncidentInput, evidence: ReportEvidence) {
       longitude: location.longitude,
       location_accuracy_m: location.accuracy ?? undefined,
       location_description: location.address?.slice(0, 255) || undefined,
+      // The asset the worker linked on the city map; the server checks it is near the point.
+      selected_feature_id: location.city?.linkedFeature?.id,
     },
   });
 }

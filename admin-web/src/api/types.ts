@@ -3,6 +3,8 @@
  * the console reads. Keep in step with the backend when it changes.
  */
 
+import type { CityReference } from './cityBlueprint';
+
 export type DepartmentCode = 'WATER' | 'ROADS_TRAFFIC' | 'ELECTRICITY' | 'WASTE_MANAGEMENT';
 export type RoleCode = 'FIELD_WORKER' | 'DEPARTMENT_ADMIN' | 'CENTRAL_ADMIN';
 export type AccessScope = 'CITY' | 'DEPARTMENT' | 'OWN';
@@ -124,6 +126,11 @@ export interface Incident {
   longitude?: number;
   resolved_at?: string | null;
   evidence?: Evidence[];
+  /** City Blueprint location (set when the reporter picked the point on the city map). */
+  location_source?: 'CITY_BLUEPRINT' | 'GPS' | null;
+  city_district_id?: string | null;
+  city_feature_ids?: string[];
+  city_reference?: CityReference | null;
 }
 
 export type CoordinationRequirement =

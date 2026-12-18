@@ -75,7 +75,7 @@ export function usePriorityLookup() {
 
 // ------------------------------------------------------------------ one incident
 
-export const useIncident = (id: string) => useLiveQuery(['incident', id], (api) => api.incident(id));
+export const useIncident = (id: string) => useLiveQuery(['incident', id], (api) => api.incident(id), { enabled: id !== '' });
 
 /** Polls while the automatic analysis of a new incident is still running. */
 export const useIncidentAnalysis = (id: string) =>
@@ -89,16 +89,6 @@ export const usePriorityExplanation = (id: string, includeAi: boolean, enabled =
 export const usePriorityHistory = (id: string, enabled = true) => useLiveQuery(['priority-history', id], (api) => api.priorityHistory(id), { enabled });
 
 export const useCoordination = (incidentId: string) => useLiveQuery(['coordination', incidentId], (api) => orNull(api.coordination(incidentId)));
-
-export const useNearby = (lat: number | undefined, lng: number | undefined) =>
-  useLiveQuery(
-    ['nearby', lat, lng],
-    async (api) => {
-      const [assets, places] = await Promise.all([api.nearbyAssets(lat!, lng!, 500), api.nearbyPlaces(lat!, lng!, 1000)]);
-      return { assets, places };
-    },
-    { enabled: lat !== undefined && lng !== undefined },
-  );
 
 // ------------------------------------------------------------------ plans, escalations, coordination
 

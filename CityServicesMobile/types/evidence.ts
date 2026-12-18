@@ -1,3 +1,5 @@
+import type { CityLocationSelection } from './cityBlueprint';
+
 export type PhotoSource = 'camera' | 'library';
 
 export interface EvidencePhoto {
@@ -18,10 +20,12 @@ export interface CapturedLocation {
   longitude: number;
   /** Horizontal accuracy radius in metres, when the device reports it. */
   accuracy: number | null;
-  /** Reverse-geocoded address, or null when none could be resolved. */
+  /** Place description: the City Blueprint location (or, on older reports, a geocoded address). */
   address: string | null;
-  /** ISO 8601 time of the GPS fix. */
+  /** ISO 8601 time the location was confirmed. */
   capturedAt: string;
+  /** The City Blueprint selection, for reports located on the city map. */
+  city?: CityLocationSelection;
 }
 
 export interface ReportEvidence {

@@ -14,6 +14,7 @@ from app.api.v1.endpoints.auth import AUTH_RESPONSES
 from app.api.v1.endpoints.intelligence import schedule_analysis
 from app.api.v1.endpoints.urban_state import Dependencies
 from app.auth.dependencies import CurrentUser, require_permissions
+from app.blueprint.service import OptionalBlueprint, gate_point
 from app.core.security import AuthenticatedUser, Permission
 from app.db.session import DbSession
 from app.models.enums import IncidentLifecycle
@@ -40,14 +41,21 @@ Reviewer = Annotated[AuthenticatedUser, Depends(require_permissions(Permission.S
     "",
     status_code=status.HTTP_201_CREATED,
     summary="Submit an incident (field workers)",
-    description="Saves the incident and answers at once. Unless AUTO_ANALYZE_INCIDENTS is "
-    "false, the incident is then analysed in the background; follow it with GET "
-    "/intelligence/incidents/{id}/analysis.",
+    description="Saves the incident and answers at once. The location must lie inside the "
+    "City Blueprint's city boundary (422 location_outside_city otherwise); the server then "
+    "records the district and the associated blueprint feature IDs. Unless "
+    "AUTO_ANALYZE_INCIDENTS is false, the incident is then analysed in the background; follow "
+    "it with GET /intelligence/incidents/{id}/analysis.",
     responses={
         status.HTTP_422_UNPROCESSABLE_CONTENT: {
             "model": ErrorResponse,
-            "description": "Invalid fields, coordinates or department",
-        }
+            "description": "Invalid fields, coordinates, department, or a location outside the "
+            "city",
+        },
+        status.HTTP_503_SERVICE_UNAVAILABLE: {
+            "model": ErrorResponse,
+            "description": "The City Blueprint dataset is not available to check the location",
+        },
     },
 )
 def submit_incident(
@@ -56,8 +64,16 @@ def submit_incident(
     body: IncidentSubmit,
     request: Request,
     background: BackgroundTasks,
+    city: OptionalBlueprint,
 ) -> IncidentOut:
-    incident = incident_service.submit(session, user, body)
+    blueprint = gate_point(
+        request.app.state.settings,
+        city,
+        body.latitude,
+        body.longitude,
+        selected_feature_id=body.selected_feature_id,
+    )
+    incident = incident_service.submit(session, user, body, blueprint=blueprint)
     schedule_analysis(request, background, session, incident.id)
     return IncidentOut.model_validate(incident)
 

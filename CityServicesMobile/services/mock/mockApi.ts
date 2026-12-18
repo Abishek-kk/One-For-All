@@ -560,7 +560,7 @@ export const mockApi: UrbanAtcApi = {
     async submitIncident(technician, input, evidence) {
       await ready(SUBMIT_LATENCY_MS);
       if (!evidence.location) {
-        throw new ApiError('invalid_state', 'A GPS location is required for incident reports.');
+        throw new ApiError('invalid_state', 'Select the incident location on the city map.');
       }
       return saveSubmission(
         incidentSubmission(technician, input, evidence, generateReportId('INC')),

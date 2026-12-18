@@ -4,6 +4,7 @@ import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
+from typing import TYPE_CHECKING, Any
 
 from geoalchemy2 import Geography
 from sqlalchemy import ColumnElement, cast, func, select
@@ -24,6 +25,9 @@ from app.models.enums import (
 from app.models.types import SRID
 from app.schemas.reports import IncidentSubmit
 from app.services import reports
+
+if TYPE_CHECKING:
+    from app.blueprint.dataset import CityBlueprint
 
 S = IncidentStatus
 L = IncidentLifecycle
@@ -265,9 +269,34 @@ def load(session: Session, incident_id: uuid.UUID) -> Incident:
     return _load(session, incident_id)
 
 
-def submit(session: Session, user: AuthenticatedUser, data: IncidentSubmit) -> Incident:
+def submit(
+    session: Session,
+    user: AuthenticatedUser,
+    data: IncidentSubmit,
+    *,
+    blueprint: "CityBlueprint | None" = None,
+) -> Incident:
+    """Save a field report. `blueprint` is given when the point lies inside the City Blueprint
+    (see app.blueprint.service.gate_point): the incident is then associated with its district
+    and nearby blueprint features."""
     department = reports.resolve_department(session, data.department_id, data.department)
     point = reports.gps_point(data.latitude, data.longitude)
+    location_description = data.location_description
+    city: dict[str, Any] = {"location_source": "GPS"}
+    if blueprint is not None:
+        association = blueprint.associate(
+            data.longitude,
+            data.latitude,
+            department.code.value,
+            selected_feature_id=data.selected_feature_id,
+        )
+        city = {
+            "location_source": "CITY_BLUEPRINT",
+            "city_district_id": association.location.district_id,
+            "city_feature_ids": association.feature_ids,
+            "city_reference": association.reference(),
+        }
+        location_description = location_description or association.location.description[:255]
     incident = Incident(
         title=data.title,
         description=data.description,
@@ -277,8 +306,9 @@ def submit(session: Session, user: AuthenticatedUser, data: IncidentSubmit) -> I
         severity=data.severity,
         situation=data.situation,
         location=point,
-        location_description=data.location_description,
+        location_description=location_description,
         status=IncidentStatus.REPORTED,
+        **city,
     )
     session.add(incident)
     session.flush()  # assigns incident_number and reported_at

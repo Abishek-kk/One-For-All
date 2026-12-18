@@ -23,6 +23,9 @@ def make_settings(**overrides: object) -> Settings:
         "ENVIRONMENT": "test",
         "LOG_LEVEL": "WARNING",
         "DATABASE_URL": None,
+        # Most fixtures use real-world coordinates (Chennai, Coimbatore) from before the City
+        # Blueprint; tests of the blueprint's location rules switch this on explicitly.
+        "CITY_BLUEPRINT_ENFORCE_BOUNDARY": False,
     }
     values.update(overrides)
     return Settings(_env_file=None, **values)  # type: ignore[call-arg]

@@ -105,9 +105,20 @@ class IncidentSubmit(_Submission):
     incident_type: Code
     severity: Annotated[Severity, BeforeValidator(_to_code)]
     situation: Annotated[IncidentSituation | None, BeforeValidator(_to_code)] = None
-    # Required: an incident is always reported with a GPS fix.
+    # Required. With the City Blueprint, the point the worker picked on the simulated city map
+    # (checked against the city boundary); otherwise a GPS fix.
     latitude: Latitude
     longitude: Longitude
+    selected_feature_id: (
+        Annotated[
+            str, StringConstraints(strip_whitespace=True, pattern=r"^[A-Z0-9][A-Z0-9_-]{1,63}$")
+        ]
+        | None
+    ) = Field(
+        default=None,
+        description="City Blueprint feature the worker picked on the map (e.g. WP-0100). It "
+        "must exist and lie near the reported point.",
+    )
 
     @model_validator(mode="after")
     def _valid_point(self) -> Self:

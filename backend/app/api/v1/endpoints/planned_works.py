@@ -3,10 +3,11 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Request, status
 
 from app.api.v1.endpoints.auth import AUTH_RESPONSES
 from app.auth.dependencies import CurrentUser, require_permissions
+from app.blueprint.service import OptionalBlueprint, gate_point
 from app.core.security import AuthenticatedUser, Permission
 from app.db.session import DbSession
 from app.models.enums import PlannedWorkStatus
@@ -41,8 +42,14 @@ Reviewer = Annotated[AuthenticatedUser, Depends(require_permissions(Permission.S
     },
 )
 def submit_planned_work(
-    user: Submitter, session: DbSession, body: PlannedWorkSubmit
+    user: Submitter,
+    session: DbSession,
+    body: PlannedWorkSubmit,
+    request: Request,
+    city: OptionalBlueprint,
 ) -> PlannedWorkOut:
+    # A planned-work point, when given, must lie inside the City Blueprint like an incident's.
+    gate_point(request.app.state.settings, city, body.latitude, body.longitude)
     return PlannedWorkOut.model_validate(planned_work_service.submit(session, user, body))
 
 

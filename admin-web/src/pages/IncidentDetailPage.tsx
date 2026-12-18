@@ -10,6 +10,7 @@ import { AnalysisSection } from '@/components/incident/AnalysisSection';
 import { SEVERITY_COLOR } from '@/components/map/mapStyles';
 import { PriorityHistoryList } from '@/components/priority/PriorityHistoryList';
 import { Coordinates } from '@/components/records/Cells';
+import { CityContextPanel } from '@/components/records/CityContextPanel';
 import { LocationMap, Photos, StatusDialog } from '@/components/records/RecordParts';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -97,8 +98,10 @@ export function IncidentDetailPage() {
                 ['Submitted', formatDateTime(i.reported_at)],
                 ['Last updated', formatDateTime(i.updated_at)],
                 ['Resolved', i.resolved_at ? formatDateTime(i.resolved_at) : '—'],
-                ['GPS coordinates', <Coordinates key="c" latitude={i.latitude} longitude={i.longitude} />],
+                ['Coordinates (EPSG:4326)', <Coordinates key="c" latitude={i.latitude} longitude={i.longitude} />],
                 ['Location', i.location_description],
+                ['City district', i.city_reference?.district_name ?? i.city_district_id ?? '—'],
+                ['Location source', i.location_source === 'CITY_BLUEPRINT' ? 'Picked on the city map' : i.location_source === 'GPS' ? 'Device GPS (legacy report)' : '—'],
                 ['Coordinator priority', humanize(i.priority)],
               ]}
             />
@@ -107,14 +110,23 @@ export function IncidentDetailPage() {
             </MissingEndpoint>
           </div>
         </Panel>
-        <Panel title="Map" description="Reported location, nearby infrastructure and public places from the GIS service.">
+        <Panel title="City map" description="Reported location on the City Blueprint, with the department's network, important places and the associated features (highlighted).">
           {i.latitude != null && i.longitude != null ? (
-            <LocationMap latitude={i.latitude} longitude={i.longitude} color={SEVERITY_COLOR[i.severity]} title={i.title} />
+            <LocationMap
+              latitude={i.latitude}
+              longitude={i.longitude}
+              color={SEVERITY_COLOR[i.severity]}
+              title={i.title}
+              department={i.department.code}
+              associated={i.city_reference?.features ?? []}
+            />
           ) : (
-            <EmptyState title="No GPS location recorded" />
+            <EmptyState title="No location recorded" />
           )}
         </Panel>
       </div>
+
+      <CityContextPanel incidentId={incidentId} />
 
       <Panel title="Submitted photographs" description={`${i.evidence?.length ?? 0} attached to the report`}>
         <Photos evidence={i.evidence ?? []} />
